@@ -1,0 +1,99 @@
+const SEARCH_TIMEOUT_MS = 10_000;
+const READ_PAGE_TIMEOUT_MS = 30_000;
+
+function nonEmptyString(value: unknown): string | null {
+  return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
+
+function isHttpUrl(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    (value.startsWith("http://") || value.startsWith("https://"))
+  );
+}
+
+async function postTreg(
+  endpoint: string,
+  body: Record<string, unknown>,
+  timeoutMs: number,
+): Promise<Record<string, unknown> | null> {
+  const token = process.env.TREG_TOKEN;
+  if (!token) return null;
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "X-Treg-Token": token,
+      "Content-Type": "application/json",
+      "X-Treg-Route-Max-Cost": "0.01",
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) return null;
+
+  const data: unknown = await res.json();
+  if (typeof data !== "object" || data === null) return null;
+  const output = (data as Record<string, unknown>).output;
+  if (typeof output !== "object" || output === null) return null;
+  return output as Record<string, unknown>;
+}
+
+export async function search(
+  q: string,
+): Promise<{ title: string; url: string }[]> {
+  try {
+    const output = await postTreg(
+      "https://treg.to/call/treg.web.search",
+      {
+        q,
+        limit: 5,
+      },
+      SEARCH_TIMEOUT_MS,
+    );
+    const results = output?.results;
+    if (!Array.isArray(results)) return [];
+
+    const items: { title: string; url: string }[] = [];
+    for (const row of results) {
+      if (typeof row !== "object" || row === null) continue;
+      const r = row as Record<string, unknown>;
+      const url = isHttpUrl(r.url) ? r.url : isHttpUrl(r.link) ? r.link : null;
+      if (!url) continue;
+      const title = nonEmptyString(r.title) ?? nonEmptyString(r.name) ?? "";
+      items.push({ title, url });
+      if (items.length >= 5) break;
+    }
+    return items;
+  } catch {
+    return [];
+  }
+}
+
+export async function readPage(url: string): Promise<string | null> {
+  try {
+    const output = await postTreg(
+      "https://treg.to/call/treg.web.extract",
+      {
+        url,
+      },
+      READ_PAGE_TIMEOUT_MS,
+    );
+    const pages = output?.pages;
+    if (!Array.isArray(pages)) return null;
+
+    for (const page of pages) {
+      if (typeof page !== "object" || page === null) continue;
+      const p = page as Record<string, unknown>;
+      const text =
+        nonEmptyString(p.markdown) ??
+        nonEmptyString(p.text) ??
+        nonEmptyString(p.content) ??
+        nonEmptyString(p.raw_content);
+      if (text) return text;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
