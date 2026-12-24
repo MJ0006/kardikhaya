@@ -1,0 +1,12 @@
+# keys
+.env
+.env.*
+!.env.example
+
+# build output
+node_modules/
+.next/
+
+# the owner's own test answers and recordings
+app/scripts/people/me.json
+app/scripts/audio/
