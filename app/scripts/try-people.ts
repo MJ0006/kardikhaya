@@ -112,6 +112,8 @@ function renderReport(
   lines.push("", "## Ideas", "");
   ideas.forEach((idea, i) => {
     lines.push(`### ${i + 1}. ${idea.title}`, "");
+    lines.push(`- **Gap:** ${idea.gap}`);
+    lines.push(`- **Learn:** ${idea.learn}`);
     lines.push(`- **Why you:** ${idea.why_you}`);
     lines.push(`- **Pillar:** ${idea.pillar}`);
     lines.push(`- **Subtopic:** ${idea.subtopic}`);
@@ -339,7 +341,7 @@ async function main() {
     askJson<{ ideas: Idea[] }>(
       null,
       "ideas",
-      ideasSchema(map.pillars.map((p) => p.name)),
+      ideasSchema(map.pillars.map((p) => p.name), profile.gaps),
       ideasMessages(
         languageName,
         profile,

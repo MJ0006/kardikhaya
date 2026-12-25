@@ -3,6 +3,8 @@ import { system } from "./common";
 import type { BrandMap, Profile } from "./profile";
 
 export type Idea = {
+  gap: string;
+  learn: string;
   title: string;
   why_you: string;
   pillar: string;
@@ -10,7 +12,7 @@ export type Idea = {
   search_phrase: string;
 };
 
-export function ideasSchema(pillarNames: string[]) {
+export function ideasSchema(pillarNames: string[], gaps: string[]) {
   return {
     type: "object",
     properties: {
@@ -21,6 +23,8 @@ export function ideasSchema(pillarNames: string[]) {
         items: {
           type: "object",
           properties: {
+            gap: { type: "string", enum: gaps },
+            learn: { type: "string" },
             title: { type: "string" },
             why_you: { type: "string" },
             pillar: { type: "string", enum: pillarNames },
@@ -28,6 +32,8 @@ export function ideasSchema(pillarNames: string[]) {
             search_phrase: { type: "string" },
           },
           required: [
+            "gap",
+            "learn",
             "title",
             "why_you",
             "pillar",
@@ -78,12 +84,13 @@ ${webBlock}
 </web_titles>
 
 Suggest exactly 3 ideas.
-- Each idea is one thing to learn and use in one sitting, with what they already have. It works on a gap. Never suggest something they have already done or already know.
+- Each idea is one thing to learn and use in one sitting, with what they already have.
+- gap: the gap from the profile that this idea works on. The first idea works on the gap that blocks their goal most. Someone who can already make the thing, but cannot sell, show or explain it, needs selling, showing or explaining, not more making.
+- learn: the method they will learn, in 4 to 12 words. It must be new to them: never something in known or experience, and never something their own tools already do for them.
 - title: 5 to 10 words that name the concrete thing and one detail of their own work. Never write "Introduction to", "Basics of" or "Tips for".
 - why_you: one sentence with a specific detail from their answers or profile.
 - search_phrase: 3 to 8 English words that find a tutorial for it.
 - The 3 ideas must use at least two different pillars from the map, and differ from each other and from past_topics.
-- Put the best one first: the one that closes a gap and moves them towards their goal.
 - Use a web title only when it truly fits.
 - Before answering, test each idea: if it would suit another person in the same field without changing a word, replace it.`,
     },

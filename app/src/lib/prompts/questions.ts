@@ -86,6 +86,7 @@ ${earlierBlock}
 ${LEVEL_GUIDE[level] ?? LEVEL_GUIDE[1]}
 Write one question of at most 30 words about exactly this topic: "${topic}". Someone who reads only your question must be able to guess the topic. If the topic is about selling, explaining or showing work, ask about the selling, explaining or showing, not about the work itself.
 If they already answered a question on this topic, follow on from that answer. It must be easy to answer by talking. Ask what they did, not a quiz.
+Never assume that something happened which they did not say. If they have not done it yet, ask what they would do first, or what stops them.
 <earlier> also holds questions about other topics. Never ask again what is asked or answered there.`,
     },
   ];
@@ -142,7 +143,7 @@ export function depthQuestion(topic: string): string {
 }
 
 export const depthCriteria: string[] = [
-  "0 no knowledge or no real answer",
+  "0 no knowledge, no real answer, or has not done it yet",
   "1 basic: knows the words or the first steps",
   "2 working: has done it and explains how",
   "3 advanced: explains trade-offs, mistakes or exceptions from experience",

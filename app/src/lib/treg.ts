@@ -1,4 +1,4 @@
-const SEARCH_TIMEOUT_MS = 10_000;
+const SEARCH_TIMEOUT_MS = 6_000;
 const READ_PAGE_TIMEOUT_MS = 30_000;
 
 function nonEmptyString(value: unknown): string | null {
@@ -43,14 +43,14 @@ export async function search(
   q: string,
 ): Promise<{ title: string; url: string }[]> {
   try {
-    const output = await postTreg(
-      "https://treg.to/call/treg.web.search",
-      {
-        q,
-        limit: 5,
-      },
-      SEARCH_TIMEOUT_MS,
-    );
+    // A search takes 1 to 3 seconds but sometimes hangs, so a second try beats a longer wait.
+    const ask = () =>
+      postTreg(
+        "https://treg.to/call/treg.web.search",
+        { q, limit: 5 },
+        SEARCH_TIMEOUT_MS,
+      );
+    const output = (await ask().catch(() => null)) ?? (await ask());
     const results = output?.results;
     if (!Array.isArray(results)) return [];
 

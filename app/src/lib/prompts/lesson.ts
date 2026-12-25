@@ -111,11 +111,11 @@ ${lastFeedback ?? "(none)"}
 ${webBlock}
 </web_results>
 
-Write the lesson for the chosen idea. It must teach a method they do not know yet. They know their own life, so do not retell it: use one real moment from <answers> that belongs to this idea, and teach with it. Call them "you", never "I" or "we".
+Write the lesson for the chosen idea. It must teach the method in learn, which is new to them. Never explain what is already in known, and never say that they cannot do something unless they said so themselves. Do not list their tools or count them. They know their own life, so do not retell it: use one real moment from <answers> that belongs to this idea, and teach with it. Call them "you", never "I" or "we".
 - paragraphs: exactly 5 paragraphs of 45 to 55 words each. Do not stop before the fifth.
-  1: one real moment from <answers> where not knowing this cost them something.
+  1: one real moment from <answers> that belongs to this idea, where not knowing this method cost them something.
   2: the method, in plain words: its parts, their order, and why it works.
-  3: the method done once from start to finish on that same moment, with the real words or numbers written out, so they can copy it. If a number is missing, choose one and say it is only an example. Only if the method needs a sum: write out each part, how you got it, and the total, and check that it adds up.
+  3: the method done once from start to finish on their own work from this idea, with the real words written out, so they can copy it. A result, a count or a date may only come from <answers>. If it is not there, write a gap to fill in, such as [your number], because they may publish this. Only when the method works out a price or a cost: choose numbers, say "for example", write out each part and the total, and check that it adds up. In every other lesson, add nothing up.
   4: the mistake beginners make with this method, how to notice it, and how to put it right.
   5: what to do today, and how to tell if it worked.
   Never mention links, filming or handing in inside the paragraphs.
