@@ -1,6 +1,6 @@
 # app - the KarDikhaya website
 
-The folders are ready; the code starts on 25 December 2026. Each folder has one job.
+Each folder has one job. How to start the project is in the [main README](../README.md#setup).
 
 ```text
 app/

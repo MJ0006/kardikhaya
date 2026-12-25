@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 
 export async function createClient() {
@@ -27,7 +28,11 @@ export async function createClient() {
 }
 
 export async function getUserId(): Promise<string | null> {
+  // Supabase reads the clock, which Next.js only allows at request time.
+  await io();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  return data?.claims.sub ?? null;
+  // Supabase also takes sign-ups by email. Every account gets free credits, so only Google accounts count.
+  const claims = data?.claims;
+  return claims?.app_metadata?.providers?.includes("google") ? claims.sub : null;
 }

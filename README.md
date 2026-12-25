@@ -5,8 +5,13 @@
 A voice-first tutor for any skill, in your own language. It interviews you, maps your personal brand, brings you fresh ideas with one topic
 to learn and one task to apply it, checks the work you did, and helps you share it.
 
-> **Status:** planning. Code starts on 25 December 2026, for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon),
-> track "Learn a New Skill". Everything below is what we plan to build.
+**Try it:** https://kardikhaya.vercel.app
+
+> **Status, 25 December 2026:** day 1 of 5 at the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), track "Learn a New Skill".
+>
+> - **Online:** the start page, Google sign-in, 11 languages to choose from, and free credits.
+> - **Works in our tests, not in the app yet:** interview questions, brand map, ideas and lessons.
+> - **Next:** the interview by voice.
 
 ## Why
 
@@ -24,19 +29,21 @@ you learned, and nobody asks whether you did.
 
 The next topic builds on the feedback from the last one.
 
-## Planned use of Sarvam AI
+## Use of Sarvam AI
 
-| Product | Job |
-|---|---|
-| Sarvam 105B | interview questions, brand map, ideas, lessons, feedback, posts |
-| Dictate | spoken answers into clean text |
-| Sarvam Prism | how deep an answer goes, and whether the task was really applied |
-| Bulbul | reads questions and lessons aloud |
-| Document AI | reads submitted documents |
-| Token Factory | looks at submitted photos |
-| Voice Agents | the coach |
-| Content Studio | voice-over in your own voice, only with your consent |
-| Mayura | buttons and menus in 11 languages |
+| Product | Job | State |
+|---|---|---|
+| Sarvam 105B | interview questions, brand map, ideas, lessons, feedback, posts | first four work in our tests |
+| Dictate | spoken answers into clean text | connected and tested |
+| Sarvam Prism | how deep an answer goes, and whether the task was really applied | first part works in our tests |
+| Bulbul | reads questions and lessons aloud | connected and tested |
+| Document AI | reads submitted documents | connected and tested |
+| Token Factory | looks at submitted photos | connected and tested |
+| Content Studio | voice-over in your own voice, only with your consent | connected and tested |
+| Mayura | buttons and menus in 11 languages | connected and tested |
+| Voice Agents | the coach | planned |
+
+All calls are in [app/src/lib/sarvam.ts](app/src/lib/sarvam.ts).
 
 ## Languages
 
@@ -48,4 +55,34 @@ Next.js, Supabase and Vercel, with [treg](https://github.com/superdesigndev/treg
 
 ## Setup
 
-Setup steps and a live link will be added with the first code.
+You need Node.js 22.9 or newer, a [Sarvam API key](https://indus.sarvam.ai/key-management), a free [Supabase](https://supabase.com) project and a Google OAuth client.
+A [treg](https://treg.to) token is optional: without it, lessons have no links.
+
+1. Get the code.
+
+   ```bash
+   git clone https://github.com/MJ0006/kardikhaya.git
+   cd kardikhaya
+   cp app/.env.example .env
+   cd app
+   npm install
+   ```
+
+2. Fill in `.env` in the top folder. Git ignores it. The names not listed here are for later features and can stay empty.
+
+   | Name | Value |
+   |---|---|
+   | `SARVAM_API_KEY` | your Sarvam key |
+   | `NEXT_PUBLIC_SUPABASE_URL` | the address of your Supabase project |
+   | `NEXT_PUBLIC_SUPABASE_KEY` | its publishable key |
+   | `SUPABASE_SECRET_KEY` | its secret key |
+   | `DAILY_RUPEE_CAP` | the most the app may spend on Sarvam in 24 hours, in rupees, for example `150`. Empty means no paid calls |
+   | `TREG_TOKEN` | optional |
+
+3. In Supabase, open the SQL editor and run [app/supabase/schema.sql](app/supabase/schema.sql). It makes the tables and the access rules.
+4. In the Google Cloud console, make an OAuth client for a web application. Its redirect address is your Supabase address followed by `/auth/v1/callback`.
+5. In Supabase, open Authentication. Turn on Google with the client's ID and secret, and add `http://localhost:3000/auth/callback` to the redirect URLs.
+6. In `app/`, run `npm run dev` and open http://localhost:3000.
+
+**Checks,** in `app/`: `npm test` needs no keys. `npx tsx --env-file=../.env scripts/check-apis.ts` calls every service once and uses a little credit.
+`npx tsx --env-file=../.env scripts/check-access.ts` proves that people can read only their own data.

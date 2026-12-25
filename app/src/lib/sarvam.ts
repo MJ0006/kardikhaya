@@ -48,7 +48,7 @@ export async function askJson<T>(
     ...messages.slice(0, -1),
     {
       ...last,
-      content: `${last.content}\n\nAnswer with JSON on one line, with no line breaks or spaces between the parts, in exactly this shape: ${JSON.stringify(exampleOf(schema))}`,
+      content: `${last.content}\n\nWrite every text in the language named in your instructions, in its own alphabet, unless a field asks for English or for their exact words. Answer with JSON on one line, with no line breaks or spaces between the parts, in exactly this shape: ${JSON.stringify(exampleOf(schema))}`,
     },
   ] as SarvamAI.ChatCompletionRequestMessage[];
 

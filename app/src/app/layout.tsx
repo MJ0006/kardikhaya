@@ -16,6 +16,13 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: en.appName,
   description: en.appLine,
+  openGraph: {
+    title: en.appName,
+    description: en.appLine,
+    siteName: en.appName,
+    type: "website",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

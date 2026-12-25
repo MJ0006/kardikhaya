@@ -72,7 +72,8 @@ Build a profile of this person using only facts from <answers>.
 - known: 3 to 6 things they can already do, each in 3 to 10 of your own words. Never put a gap, a wish or half a sentence here.
 - gaps: 2 to 4 things they cannot do yet or are afraid of, each in 3 to 12 of your own words.
 - experience: 3 to 6 real things that happened in their work, each with its numbers (hours, prices, dates, results) when they gave them. Include the mistakes and the bad days.
-- phrases: 5 pieces of 3 to 12 words, copied letter by letter from the A: lines, that sound most like them. Keep their exact spelling and alphabet, even where they mix two alphabets. Do not translate, rewrite, or add quotes or ellipses.`,
+- phrases: 5 pieces of 3 to 12 words, copied letter by letter from the A: lines, that sound most like them. Keep their exact spelling and alphabet, even where they mix two alphabets. Do not translate, rewrite, or add quotes or ellipses.
+The answers may be typed in the letters of another language. Write the profile in ${languageName} and in the ${languageName} alphabet. Only phrases keep their spelling.`,
     },
   ];
 }
