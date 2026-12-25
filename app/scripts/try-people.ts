@@ -251,9 +251,7 @@ async function main() {
     }
 
     if (step.round === "depth") {
-      const earlier = data.answers.filter(
-        (a) => a.round === "depth" && a.topic === step.topic,
-      );
+      const earlier = data.answers.filter((a) => a.round === "depth");
       const res = await askJson<DepthQuestionResult>(
         null,
         "depth_question",

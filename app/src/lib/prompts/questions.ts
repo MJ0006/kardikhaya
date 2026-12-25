@@ -34,8 +34,9 @@ export function topicsMessages(
 ${formatAnswers(basics)}
 </answers>
 
-Pick 1 to 3 topics this person most wants to learn or be known for.
-Each topic must be 2 to 5 words, as narrow as their own words allow: "sourdough in a humid kitchen", not "baking".
+Pick 1 to 3 topics to work on with this person. Look first at what they struggle with and what they want to reach, and only then at the fields they list.
+Each topic is 3 to 7 words and names one concrete thing to get better at, in their own situation: "sourdough in a humid kitchen", not "baking"; "asking a fair price for my designs", not "pricing". The name of a whole field, such as "marketing" or "programming", is never a topic. Write the topics in ${languageName} too, the way this person talks.
+The topics must not overlap: an answer about one must not also answer another. Two good topics are better than three that overlap.
 For heard, write one sentence telling them what you understood, with one concrete detail they gave.`,
     },
   ];
@@ -83,7 +84,9 @@ ${earlierBlock}
 </earlier>
 
 ${LEVEL_GUIDE[level] ?? LEVEL_GUIDE[1]}
-Write one question of at most 30 words that follows on from their last answer and can be answered by talking. Ask what they did, not a quiz.`,
+Write one question of at most 30 words about exactly this topic: "${topic}". Someone who reads only your question must be able to guess the topic. If the topic is about selling, explaining or showing work, ask about the selling, explaining or showing, not about the work itself.
+If they already answered a question on this topic, follow on from that answer. It must be easy to answer by talking. Ask what they did, not a quiz.
+<earlier> also holds questions about other topics. Never ask again what is asked or answered there.`,
     },
   ];
 }
