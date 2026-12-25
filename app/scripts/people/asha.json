@@ -1,0 +1,178 @@
+{
+  "language": "hi-IN",
+  "topics": [
+    "princess-cut blouse fitting",
+    "blouse pricing aur Instagram showcase"
+  ],
+  "weak_points": [
+    "Apne design ke liye seedha price bolne se dar lagta hai, aur bargaining par rate aadha kar deti hain.",
+    "Instagram par kaam dikhane ke liye achhi photo ya chhota video banane ka koi fix tareeka nahi hai."
+  ],
+  "answers": [
+    {
+      "n": 1,
+      "round": "basics",
+      "topic": null,
+      "level": null,
+      "question": "आप कौन हैं, और आप किस काम या फील्ड में हैं?",
+      "answer": "मैं आशा हूँ, 34 साल की, नागपुर के मनीष नगर में एक छोटा tailoring shop चलाती हूँ। मेरे पास दो machine हैं, एक Usha Janome और एक पुरानी Singer industrial machine, और दोपहर में एक helper आती है। ज़्यादातर wedding और festival वाले ladies blouses बनाती हूँ, कभी-कभी nauvari saree के matching blouse भी।",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 2,
+      "round": "basics",
+      "topic": null,
+      "level": null,
+      "question": "ऐसी कौन सी चीज़ें हैं जो आपको अच्छे से आती हैं?",
+      "answer": "Princess-cut और boat-neck blouse की fitting मेरे हाथ में है। Customer बिना alteration के पहन ले, ये मेरी सबसे बड़ी ताकत है। Back dori, piping और हल्का maggam काम भी कर लेती हूँ।",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 3,
+      "round": "basics",
+      "topic": null,
+      "level": null,
+      "question": "अभी क्या है जो आपको नहीं आता, या जिसमें आपको दिक्कत होती है?",
+      "answer": "Pricing! सच बताऊँ तो जब कोई नया design मैं खुद सोच कर बनाती हूँ, तो उसका rate बोलने में हाथ काँपते हैं। मुझे लगता है ज़्यादा बोल दिया तो customer चली जाएगी। और Instagram का कुछ नहीं समझ आता — lighting कैसी हो, क्या caption लिखूँ, Reel में क्या बोलूँ, सब confusing लगता है।",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 4,
+      "round": "basics",
+      "topic": null,
+      "level": null,
+      "question": "किन विषयों में आपकी ज़्यादा दिलचस्पी है?",
+      "answer": "Paithani aur silk saree blouse designs, proper rate card banana, aur phone se simple reels.",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 5,
+      "round": "depth",
+      "topic": "princess-cut blouse fitting",
+      "level": 1,
+      "question": "Princess-cut blouse ka naap lete waqt aap sabse pehle kya dekhti hain?",
+      "answer": "Main sirf bust aur waist nahi dekhti. Shoulder slope aur armhole depth zaroor check karti हूँ, aur पूछती हूँ कि blouse padded chahiye ya non-padded, aur saree heavy silk है या soft cotton। Kyunki heavy saree ka pallu shoulder खींचता है, तो back neck thoda tight रखना पड़ता है।",
+      "notes": null,
+      "skipped": false,
+      "depth": 2
+    },
+    {
+      "n": 6,
+      "round": "depth",
+      "topic": "princess-cut blouse fitting",
+      "level": 2,
+      "question": "Koi aisa case batayiye jahan blouse ki fitting bigad gayi thi aur aapne kaise sudhari?",
+      "answer": "Haan, pichhle saal ek didi ki asli Paithani thi, border bahut chauड़ा tha। Maine cutting mein armhole curve aadha inch zyada deep kaat diya, toh pehenne par side mein jhol aa gaya aur unhone ro diya tha shaadi ke ek din pehle। Raat bhar jag kar main ne andar se extra margin nikaala, shoulder se 0.4 inch upar liya aur chhoti dart daal kar set kiya। Subah 9 baje try karaya tab unke chehre par smile aayi। Us din se har silk blouse se pehle purane cotton asthar par trial karni shuru kar di।",
+      "notes": null,
+      "skipped": false,
+      "depth": 2
+    },
+    {
+      "n": 7,
+      "round": "depth",
+      "topic": "princess-cut blouse fitting",
+      "level": 3,
+      "question": "Photo ke liye tight fitting aur 8 ghante shaadi mein comfort — dono ke beech aap kaise choose karti hain?",
+      "answer": "Ye har bride ke saath tension wala point hota hai। Agar deep back aur bilkul tight waist rakh doon toh 10 minute ke photo shoot mein bahut sundar lagta hai, par khana khane aur haath uthane mein seam khinchti hai aur customer dobara nahi aati। Isliye main pehle poochti हूँ ki function din ka hai ya raat ka, dance karna hai kya। Phir princess seam pe 0.5 inch extra ease aur side zip ke paas double lock stitch deti हूँ, aur andar 1.5 inch ka margin chhodti हूँ। Dikhne mein fitted lagta hai, par saans lena aasaan rehta hai।",
+      "notes": null,
+      "skipped": false,
+      "depth": 3
+    },
+    {
+      "n": 8,
+      "round": "depth",
+      "topic": "blouse pricing aur Instagram showcase",
+      "level": 1,
+      "question": "Abhi aap blouse ka rate kaise decide karti hain aur Instagram par kya daalti hain?",
+      "answer": "Plain cotton blouse ₹350 leti हूँ, aur lining wala princess-cut ₹650 se ₹800 tak। Designer ka koi fix rate nahi hai — bas aas paas ki dukaan se ₹50-100 kam bol deti हूँ। Instagram pe mahine mein do teen baar counter par rakh kar photo daal deti हूँ, Redmi phone se, peeli tubelight mein।",
+      "notes": null,
+      "skipped": false,
+      "depth": 1
+    },
+    {
+      "n": 9,
+      "round": "depth",
+      "topic": "blouse pricing aur Instagram showcase",
+      "level": 2,
+      "question": "Pichhli baar jab kisi customer ne rate kam karwaya, toh aapne kya kaha aur kyun?",
+      "answer": "Pichhle mahine ek designer maggam back blouse mein 9 ghante lage the aur ₹240 ka toh seedha material tha। Maine darte hue ₹1,200 bola, unhone kaha 'are behen, Sitabuldi mein ₹600 mein ban jaata hai।' Main chup ho gayi aur ₹650 mein de diya। Ghar aake bahut bura laga, par us waqt kya jawab deti samajh hi nahi aaya।",
+      "notes": null,
+      "skipped": false,
+      "depth": 1
+    },
+    {
+      "n": 10,
+      "round": "open",
+      "topic": null,
+      "level": null,
+      "question": "अब तक आपने जो भी काम किया है, उसके बारे में बताइए। छोटा हो या बड़ा, सब कुछ।",
+      "answer": "Shaadi ke baad 2018 mein ghar ke ek kone se shuru kiya tha, sirf neighbours ke fall-pico aur ₹150 wale plain blouse seeti thi। Phir ek cousin ki engagement ke liye 4 matching blouse banaye, unmein se ek photo WhatsApp status pe gaya toh 6 naye orders mile। 2022 mein Manish Nagar mein chhoti gali wali dukaan rent pe li, ₹7,500 mahina kiraya hai। Do saal se ek didi ke saath milke Diwali season mein 40-45 blouses mahine mein nikaal leti हूँ। Par pichhle saal maine teen Instagram Reels banayi thi, teenon mein meri awaaz dabi hui thi aur yellow light mein rang ajeeb lag raha tha, toh sab delete kar diya। Ab bas chahti हूँ ki jo kaam main itni mehnat se karti हूँ, uski sahi pehchaan aur sahi keemat mile।",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 11,
+      "round": "weak",
+      "topic": null,
+      "level": null,
+      "question": "जब आपने ₹1,200 का blouse ₹650 में दे दिया, तो क्या आपने कभी कागज़ पर लिखा है कि उस blouse में असल में कितना समय, बिजली और material खर्च हुआ?",
+      "answer": "Nahi, dimaag mein hi hisaab lagati हूँ। Material yaad rehta hai, par apna time aur helper ki dihadi kabhi jodti hi nahi।",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 12,
+      "round": "weak",
+      "topic": null,
+      "level": null,
+      "question": "आपने जो तीनों Instagram Reels delete कर दीं, उनमें सबसे ज़्यादा किस चीज़ से झिझक हुई — अपनी आवाज़ से, lighting से, या लोग क्या कहेंगे उससे?",
+      "answer": "Sach boloon toh teeno hi। Phone stand nahi hai toh haath hilta tha, dukaan mein subah acchi roshni aati hai par main shaam ko free hoti हूँ, aur lagta tha log comment mein bolenge ki dukaan chhoti hai aur rate zyada maang rahi hai।",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 13,
+      "round": "direction",
+      "topic": null,
+      "level": null,
+      "question": "आप आगे और क्या सीखना और करना चाहते हैं?",
+      "answer": "Apne blouse designs ke liye ek clear price sheet banana, aur बिना डरे customers को उसका reason समझाना। Saath mein phone se simple daylight photos aur chhote process videos banana, jisse kam se kam Nagpur ke bahar se bhi 5-10 monthly custom orders aayein।",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 14,
+      "round": "direction",
+      "topic": null,
+      "level": null,
+      "question": "क्या आप अपने नाम का पर्सनल ब्रांड बना रहे हैं, किसी कंपनी का ब्रांड, या दोनों? यह किस बारे में है?",
+      "answer": "Company brand banana hai — mere boutique ka naam 'Kala Stitch Studio' soch rakha hai, par abhi board bhi nahi lagaya। Ye comfort-fit Paithani aur wedding blouses ke baare mein hoga, jahan design khubsurat bhi ho aur 8 ghante pehen kar thakan na ho।",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 15,
+      "round": "direction",
+      "topic": null,
+      "level": null,
+      "question": "आप किन लोगों की मदद करना चाहते हैं, और आपकी अपनी ज़िंदगी में सबसे बड़ा बदलाव किस चीज़ से आया?",
+      "answer": "Un brides aur working women ki jo har baar tight ya ill-fitting blouse se pareshaan hoti hain, aur chhote shehron ki un ladies tailors ki bhi jo meri tarah ₹350-₹600 mein apna talent bech deti hain। Meri zindagi mein sabse bada badlaav tab aaya jab 2022 mein ghar se nikal kar apni pehli alag dukaan ka chaabi haath mein li — us din laga ki ye sirf timepass nahi, mera apna kaam hai।",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    }
+  ]
+}

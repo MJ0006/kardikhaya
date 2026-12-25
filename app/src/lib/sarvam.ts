@@ -1,5 +1,6 @@
 import { SarvamAI, SarvamAIClient, SarvamAIError } from "sarvamai";
 import { languages, type LanguageCode } from "./languages";
+import { spend } from "./spend";
 
 let client: SarvamAIClient | undefined;
 
@@ -19,68 +20,71 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const DOC_POLL_MS = 5_000;
 const DOC_TIMEOUT_MS = 4 * 60 * 1_000;
 
+type Shape = {
+  type?: string;
+  properties?: Record<string, Shape>;
+  items?: Shape;
+};
+
+// A one-line example of the answer, built from its schema.
+function exampleOf(schema: Shape): unknown {
+  if (schema.type === "object") {
+    return Object.fromEntries(
+      Object.entries(schema.properties ?? {}).map(([key, value]) => [key, exampleOf(value)]),
+    );
+  }
+  if (schema.type === "array") return [exampleOf(schema.items ?? {})];
+  return schema.type === "integer" ? 1 : "...";
+}
+
 export async function askJson<T>(
+  userId: string | null,
   name: string,
   schema: Record<string, unknown>,
   messages: SarvamAI.ChatCompletionRequestMessage[],
 ): Promise<T> {
-  let currentMessages = messages;
+  const last = messages[messages.length - 1];
+  const asked = [
+    ...messages.slice(0, -1),
+    {
+      ...last,
+      content: `${last.content}\n\nAnswer with JSON on one line, with no line breaks or spaces between the parts, in exactly this shape: ${JSON.stringify(exampleOf(schema))}`,
+    },
+  ] as SarvamAI.ChatCompletionRequestMessage[];
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    let res: SarvamAI.CreateChatCompletionV2Response;
+  for (let attempt = 1; ; attempt++) {
+    if (userId !== null) await spend(userId, "text", 0.15);
     try {
-      res = await getClient().chat.completionsV2({
+      const res = await getClient().chat.completionsV2({
         model: "sarvam-105b",
         reasoning_effort: "none",
         max_tokens: 4000,
         temperature: 0.6,
-        messages: currentMessages,
-        response_format: {
-          type: "json_schema",
-          json_schema: { name, schema, strict: true },
-        },
+        // The model sometimes starts a new line and then never stops writing blank space.
+        stop: ["\n"],
+        messages: asked,
+        response_format: { type: "json_schema", json_schema: { name, schema, strict: true } },
       });
+      return JSON.parse(res.choices[0]?.message.content ?? "") as T;
     } catch (err) {
-      if (
-        attempt === 0 &&
-        err instanceof SarvamAIError &&
-        (err.statusCode === 429 || err.statusCode === 503)
-      ) {
+      if (attempt === 5) throw err;
+      if (err instanceof SyntaxError) continue;
+      if (err instanceof SarvamAIError && (err.statusCode === 429 || err.statusCode === 503)) {
         await sleep(5_000);
         continue;
       }
       throw err;
     }
-
-    const choice = res.choices[0];
-    if (choice?.finish_reason === "length") {
-      if (attempt === 0) {
-        currentMessages = [
-          ...currentMessages,
-          { role: "user", content: "Answer in half the length." },
-        ];
-        continue;
-      }
-      throw new Error("Response truncated at max_tokens");
-    }
-
-    const content = choice?.message.content ?? "";
-    try {
-      return JSON.parse(content) as T;
-    } catch (err) {
-      if (attempt === 0) continue;
-      throw err;
-    }
   }
-
-  throw new Error("askJson failed after retry");
 }
 
 export async function decide(
+  userId: string | null,
   state: string | Record<string, unknown> | unknown[],
   question: string,
   criteria: string[],
 ): Promise<{ score: number; probabilities: number[] }> {
+  if (userId !== null) await spend(userId, "decide", 0.05);
   const res = await getClient().decisions.create({
     model: "sarvam-prism",
     state,
@@ -105,11 +109,13 @@ export async function decide(
 }
 
 export async function seeImage(
+  userId: string | null,
   bytes: Uint8Array,
   mimeType: string,
   question: string,
 ): Promise<string> {
   const dataUrl = `data:${mimeType};base64,${Buffer.from(bytes).toString("base64")}`;
+  if (userId !== null) await spend(userId, "image", 0.15);
   const res = await getClient().chat.completionsV2({
     model: "glm5.3-flash",
     max_tokens: 500,
@@ -127,10 +133,12 @@ export async function seeImage(
 }
 
 export async function readDocument(
+  userId: string | null,
   bytes: Uint8Array,
   filename: string,
 ): Promise<string> {
   const c = getClient();
+  if (userId !== null) await spend(userId, "document", 10);
   const { job_id } = await c.docAi.parse({
     file: [{ data: Buffer.from(bytes), filename }],
     output_format: "json",
@@ -176,9 +184,11 @@ export async function readDocument(
 }
 
 export async function transcribe(
+  userId: string | null,
   file: SarvamAI.DictateRequest["file"],
   dictateCode: SarvamAI.DictateLanguageCode,
 ): Promise<string> {
+  if (userId !== null) await spend(userId, "transcribe", 0.25);
   const res = await getClient().dictate.transcribe({
     file,
     language_code: dictateCode,
@@ -187,7 +197,11 @@ export async function transcribe(
   return res.text;
 }
 
-export async function speak(text: string, code: LanguageCode): Promise<Buffer> {
+export async function speak(
+  userId: string | null,
+  text: string,
+  code: LanguageCode,
+): Promise<Buffer> {
   if (text.length > 2500) {
     throw new Error("Text exceeds 2,500 characters");
   }
@@ -195,6 +209,7 @@ export async function speak(text: string, code: LanguageCode): Promise<Buffer> {
   if (!lang) {
     throw new Error(`Unknown language code: ${code}`);
   }
+  if (userId !== null) await spend(userId, "speak", text.length * 0.002);
   const res = await getClient().textToSpeech.convert({
     text,
     language_code: code,
@@ -210,6 +225,7 @@ export async function speak(text: string, code: LanguageCode): Promise<Buffer> {
 }
 
 export async function speakAs(
+  userId: string | null,
   refAudio: NonNullable<SarvamAI.VoiceCloningRequest["ref_audio"]>,
   text: string,
   code: LanguageCode,
@@ -217,6 +233,7 @@ export async function speakAs(
   if (text.length > 1000) {
     throw new Error("Text exceeds 1,000 characters");
   }
+  if (userId !== null) await spend(userId, "clone", text.length * 0.002);
   const res = await getClient().voiceCloning.convert({
     ref_audio: refAudio,
     text,

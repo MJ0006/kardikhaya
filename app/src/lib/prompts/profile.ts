@@ -1,0 +1,171 @@
+import type { SarvamAI } from "sarvamai";
+import type { Answer } from "../interview";
+import { formatAnswers, system } from "./common";
+
+export type BrandType = "personal" | "company" | "both" | "none";
+
+export type Profile = {
+  first_name: string;
+  summary: string;
+  known: string[];
+  gaps: string[];
+  interests: string[];
+  experience: string[];
+  goal: string;
+  skill_focus: string;
+  brand: BrandType;
+  phrases: string[];
+};
+
+export const profileSchema = {
+  type: "object",
+  properties: {
+    first_name: { type: "string" },
+    summary: { type: "string" },
+    known: { type: "array", items: { type: "string" }, maxItems: 6 },
+    gaps: { type: "array", items: { type: "string" }, maxItems: 4 },
+    interests: { type: "array", items: { type: "string" }, maxItems: 5 },
+    experience: { type: "array", items: { type: "string" }, maxItems: 6 },
+    goal: { type: "string" },
+    skill_focus: { type: "string" },
+    brand: {
+      type: "string",
+      enum: ["personal", "company", "both", "none"],
+    },
+    phrases: {
+      type: "array",
+      items: { type: "string" },
+      minItems: 5,
+      maxItems: 5,
+    },
+  },
+  required: [
+    "first_name",
+    "summary",
+    "known",
+    "gaps",
+    "interests",
+    "experience",
+    "goal",
+    "skill_focus",
+    "brand",
+    "phrases",
+  ],
+  additionalProperties: false,
+};
+
+export function profileMessages(
+  languageName: string,
+  answers: Answer[],
+): SarvamAI.ChatCompletionRequestMessage[] {
+  return [
+    system(languageName),
+    {
+      role: "user",
+      content: `<answers>
+${formatAnswers(answers)}
+</answers>
+
+Build a profile of this person using only facts from <answers>.
+- first_name: empty string if they did not say their name.
+- brand: personal, company, both, or none.
+- known: 3 to 6 things they can already do, each in 3 to 10 of your own words. Never put a gap, a wish or half a sentence here.
+- gaps: 2 to 4 things they cannot do yet or are afraid of, each in 3 to 12 of your own words.
+- experience: 3 to 6 real things that happened in their work, each with its numbers (hours, prices, dates, results) when they gave them. Include the mistakes and the bad days.
+- phrases: 5 pieces of 3 to 12 words, copied letter by letter from the A: lines, that sound most like them. Keep their exact spelling and alphabet, even where they mix two alphabets. Do not translate, rewrite, or add quotes or ellipses.`,
+    },
+  ];
+}
+
+export type Pillar = {
+  name: string;
+  subtopics: string[];
+};
+
+export type BrandMap = {
+  who_you_help: string;
+  point_a: string;
+  point_b: string;
+  one_line: string;
+  pillars: Pillar[];
+  next_steps: string[];
+  trend_phrase: string;
+};
+
+export const mapSchema = {
+  type: "object",
+  properties: {
+    who_you_help: { type: "string" },
+    point_a: { type: "string" },
+    point_b: { type: "string" },
+    one_line: { type: "string" },
+    pillars: {
+      type: "array",
+      minItems: 2,
+      maxItems: 3,
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          subtopics: {
+            type: "array",
+            items: { type: "string" },
+            minItems: 2,
+            maxItems: 3,
+          },
+        },
+        required: ["name", "subtopics"],
+        additionalProperties: false,
+      },
+    },
+    next_steps: {
+      type: "array",
+      items: { type: "string" },
+      minItems: 3,
+      maxItems: 5,
+    },
+    trend_phrase: { type: "string" },
+  },
+  required: [
+    "who_you_help",
+    "point_a",
+    "point_b",
+    "one_line",
+    "pillars",
+    "next_steps",
+    "trend_phrase",
+  ],
+  additionalProperties: false,
+};
+
+export function mapMessages(
+  languageName: string,
+  profile: Profile,
+  answers: Answer[],
+): SarvamAI.ChatCompletionRequestMessage[] {
+  return [
+    system(languageName),
+    {
+      role: "user",
+      content: `<profile>
+${JSON.stringify(profile)}
+</profile>
+<answers>
+${formatAnswers(answers)}
+</answers>
+
+Build a map for this person following these 5 rules:
+1. Student, not expert: share what they are learning; claim no results they do not have.
+2. Point A to point B: point_a is that person's day now, point_b is where this person can really take them.
+3. Help your past self: the easiest person to help is who they were one to three steps ago.
+4. Three brand questions: who they can help most and what that life is like now; what changed their own life most; how they can help others do the same.
+5. One lens: every topic serves their mission, so the map fits only this person.
+
+Field rules:
+- one_line: ties it together in at most 20 words.
+- pillars: 2 to 3 main topics, named so narrowly that they would not fit a stranger, each with 2 to 3 specific subtopics.
+- next_steps: 3 to 5 steps starting with something they can do this week.
+- trend_phrase: an English web search of 3 to 7 words for what is being discussed in their niche now.`,
+    },
+  ];
+}

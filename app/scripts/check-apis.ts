@@ -85,7 +85,7 @@ async function main() {
     "readDocument",
     async () => {
       const bytes = await readFile(path.join(__dirname, "samples", "check.pdf"));
-      return readDocument(bytes, "check.pdf");
+      return readDocument(null, bytes, "check.pdf");
     },
     (text) => text,
   );
@@ -95,6 +95,7 @@ async function main() {
       "speak",
       () =>
         speak(
+          null,
           "Learning a new skill works best when you practice one small step each day. Pick a simple task, finish it with focus, and notice one thing you can improve tomorrow morning.",
           "en-IN",
         ),
@@ -116,12 +117,12 @@ async function main() {
     await Promise.all([
       runCheck(
         "transcribe",
-        () => transcribe(refFile, "en-IN"),
+        () => transcribe(null, refFile, "en-IN"),
         (text) => text,
       ),
       runCheck(
         "speakAs",
-        () => speakAs(refFile, "Great work finishing your first practice today.", "en-IN"),
+        () => speakAs(null, refFile, "Great work finishing your first practice today.", "en-IN"),
         (buf) => `${buf.length} bytes`,
       ),
     ]);
@@ -131,6 +132,7 @@ async function main() {
     "askJson",
     () =>
       askJson<{ topic: string; minutes: number }>(
+        null,
         "small_topic",
         {
           type: "object",
@@ -150,6 +152,7 @@ async function main() {
     "askJson-full",
     () =>
       askJson<{ text: string; steps: string[] }>(
+        null,
         "full_lesson",
         {
           type: "object",
@@ -178,6 +181,7 @@ async function main() {
     "decide",
     () =>
       decide(
+        null,
         "Task: Cook one plain dosa and note if it stuck. Report: I did it. I greased the pan, poured one ladle of batter, cooked it until golden, and noted it did not stick.",
         "Was the task applied?",
         ["did not apply", "partly", "fully"],
@@ -190,7 +194,7 @@ async function main() {
     "seeImage",
     async () => {
       const bytes = await readFile(path.join(__dirname, "samples", "check.png"));
-      return seeImage(bytes, "image/png", "What is in this picture?");
+      return seeImage(null, bytes, "image/png", "What is in this picture?");
     },
     (text) => text,
   );

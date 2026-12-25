@@ -1,3 +1,10 @@
+import { Suspense } from "react";
+import { Credits } from "@/components/Credits";
+import { SignInButton, SignOutButton } from "@/components/SignIn";
+import { StartForm } from "@/components/StartForm";
+import type { LanguageCode } from "@/lib/languages";
+import { creditsLeft } from "@/lib/spend";
+import { createClient, getUserId } from "@/lib/supabase/server";
 import en from "@/messages/en.json";
 
 const steps = [
@@ -8,7 +15,59 @@ const steps = [
   { title: en.homeStep5Title, body: en.homeStep5Body },
 ];
 
-export default function Home() {
+async function Account({
+  searchParams,
+}: Pick<PageProps<"/">, "searchParams">) {
+  const [userId, params] = await Promise.all([getUserId(), searchParams]);
+
+  if (!userId) {
+    const loginError = params.error === "login";
+    return (
+      <div className="flex min-h-28 flex-col items-start justify-center gap-3">
+        {loginError && (
+          <p role="alert" className="text-sm font-medium text-foreground">
+            {en.errorLogin}
+          </p>
+        )}
+        <SignInButton />
+      </div>
+    );
+  }
+
+  const supabase = await createClient();
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("language")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+
+  if (!profile) {
+    return (
+      <div className="flex min-h-28 flex-col gap-4 rounded-2xl border border-border bg-surface p-4">
+        <StartForm />
+        <div className="flex justify-start">
+          <SignOutButton />
+        </div>
+      </div>
+    );
+  }
+
+  const left = await creditsLeft(userId);
+
+  return (
+    <div className="flex min-h-28 flex-col gap-4 rounded-2xl border border-border bg-surface p-4">
+      <Credits left={left} />
+      <StartForm savedLanguage={profile.language as LanguageCode} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-medium text-foreground">{en.homeNext}</p>
+        <SignOutButton />
+      </div>
+    </div>
+  );
+}
+
+export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-between gap-10 px-5 py-10 sm:px-8 sm:py-16">
       <div className="flex flex-col gap-10">
@@ -23,6 +82,17 @@ export default function Home() {
             {en.homeProblem}
           </p>
         </header>
+
+        <Suspense
+          fallback={
+            <div
+              aria-hidden="true"
+              className="min-h-28 rounded-2xl border border-border bg-surface/50"
+            />
+          }
+        >
+          <Account searchParams={searchParams} />
+        </Suspense>
 
         <section aria-labelledby="how-it-works" className="flex flex-col gap-4">
           <h2
@@ -55,6 +125,10 @@ export default function Home() {
             ))}
           </ol>
         </section>
+
+        <p className="max-w-prose text-sm leading-relaxed text-muted">
+          {en.homePrivacy}
+        </p>
       </div>
 
       <footer className="border-t border-border pt-6">

@@ -1,0 +1,178 @@
+{
+  "language": "en-IN",
+  "topics": [
+    "Go webhook retries and idempotency",
+    "explaining backend work plainly"
+  ],
+  "weak_points": [
+    "He avoids talking about his work out loud and freezes the moment someone asks what he built.",
+    "He builds reliable Go systems for small clients but never writes down or packages the problem he solved."
+  ],
+  "answers": [
+    {
+      "n": 1,
+      "round": "basics",
+      "topic": null,
+      "level": null,
+      "question": "Who are you, and what field are you in?",
+      "answer": "I'm Daniel, 26, living in Nairobi near Roysambu. I work as a backend developer writing mostly Go, talking to Postgres and Redis, keeping payment and invoicing APIs running for a small logistics startup in Kilimani.",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 2,
+      "round": "basics",
+      "topic": null,
+      "level": null,
+      "question": "What do you know well?",
+      "answer": "Go net/http services, sqlc with Postgres, Docker, handling M-Pesa STK Push callbacks and webhook retries without losing requests when Safaricom or our Wi-Fi blinks.",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 3,
+      "round": "basics",
+      "topic": null,
+      "level": null,
+      "question": "What do you not know yet, or struggle with?",
+      "answer": "Honestly, talking about my own work. When someone asks me at a meetup or even in a standup what I built, my brain goes blank and I dump jargon like goroutines and row locks until they glaze over. I also don't know how to turn a bug fix or architecture note into a short post without sounding fake or like I'm bragging.",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 4,
+      "round": "basics",
+      "topic": null,
+      "level": null,
+      "question": "Which topics interest you?",
+      "answer": "Reliable Go backends, payment webhooks, and writing clearly about engineering.",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 5,
+      "round": "depth",
+      "topic": "Go webhook retries and idempotency",
+      "level": 1,
+      "question": "How do you currently handle incoming payment webhooks in your Go services?",
+      "answer": "I verify the payload fields, return 200 quickly only after writing the raw event to a Postgres table with a unique constraint on the provider receipt ID, and let a background worker process the state change.",
+      "notes": null,
+      "skipped": false,
+      "depth": 2
+    },
+    {
+      "n": 6,
+      "round": "depth",
+      "topic": "Go webhook retries and idempotency",
+      "level": 2,
+      "question": "Tell me about a real webhook bug that bit you and how you fixed it.",
+      "answer": "Last August a merchant wallet got double-credited by 4,500 KES during a power flicker at our office. Two identical M-Pesa callbacks arrived 40 milliseconds apart, and our old code checked if the invoice was paid in Go memory before updating Postgres inside separate transactions. I replaced that with a unique index on checkout_request_id, an INSERT ... ON CONFLICT DO NOTHING, and wrapped the ledger credit inside one SELECT FOR UPDATE transaction. I also wrote a tiny test that fires 20 goroutines at the same payload so it can't sneak back.",
+      "notes": null,
+      "skipped": false,
+      "depth": 2
+    },
+    {
+      "n": 7,
+      "round": "depth",
+      "topic": "Go webhook retries and idempotency",
+      "level": 3,
+      "question": "When do you keep retries in Postgres instead of adding a broker like RabbitMQ or Kafka?",
+      "answer": "On a team of three engineers with Nairobi hosting budgets, adding Kafka just means another cluster to wake up for at 2 a.m. A Postgres table with status, attempts, and next_retry_at handles our peak of maybe 400 webhooks an hour easily using SKIP LOCKED. The trade-off is extra write load and vacuum tuning, and if a worker dies mid-flight you need a stale-lock timeout. I'd only move to a dedicated queue once polling latency hurts users or multiple unrelated services need the same stream.",
+      "notes": null,
+      "skipped": false,
+      "depth": 3
+    },
+    {
+      "n": 8,
+      "round": "depth",
+      "topic": "explaining backend work plainly",
+      "level": 1,
+      "question": "How do you usually try to explain a backend change to someone who doesn't write Go?",
+      "answer": "Usually I skip the problem story and jump straight into the code structure — database tables, handlers, retry loops. By minute two I notice people nodding politely and checking their phones.",
+      "notes": null,
+      "skipped": false,
+      "depth": 1
+    },
+    {
+      "n": 9,
+      "round": "depth",
+      "topic": "explaining backend work plainly",
+      "level": 2,
+      "question": "Walk me through the last time you froze while explaining your work in public.",
+      "answer": null,
+      "notes": null,
+      "skipped": true,
+      "depth": null
+    },
+    {
+      "n": 10,
+      "round": "open",
+      "topic": null,
+      "level": null,
+      "question": "Tell me about the work you have done so far. All of it, big and small.",
+      "answer": "Started out in campus fixing PHP WordPress sites for 2,000 KES a pop so I could pay matatu fare. Then got an internship writing Python scripts to scrape delivery tracking sheets, moved into Go two years ago because our startup needed smaller Docker images on a $12 VPS. Biggest thing so far was rewriting our dispatch and M-Pesa reconciliation worker in Go — brought monthly cloud spend down from $180 to $48. On weekends I also built a tiny SMS-and-invoice tool for two friends' hardware shops in Gikomba; they pay me 3,000 KES a month each. Oh, and in March I signed up for a 10-minute lightning talk at a Nairobi Go meetup in Kilimani, got halfway through explaining race conditions, totally froze on stage, lost my slide clicker, and finished three minutes early sweating through my shirt. Haven't spoken or posted publicly since.",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 11,
+      "round": "weak",
+      "topic": null,
+      "level": null,
+      "question": "You handled a real 4,500 KES double-credit bug and cut a $180 server bill to $48, yet you haven't posted since that March meetup. What feels scariest about putting one short written note online instead of speaking on a stage?",
+      "answer": "Mostly senior engineers tearing my Go code apart in the comments, like calling out a rookie mistake I didn't notice. Speaking on stage had the fear of blanking out, and writing has the fear of leaving a permanent mistake on my name.",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 12,
+      "round": "weak",
+      "topic": null,
+      "level": null,
+      "question": "Your two Gikomba shop clients pay you 3,000 KES a month because you explain things enough for them to trust you. What do you do differently with them than you did at that meetup?",
+      "answer": "I don't mention Go or Postgres at all with them. I just say 'your receipt won't send twice when the network drops.' I guess I forget to start with that same plain sentence when I'm talking to developers.",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 13,
+      "round": "direction",
+      "topic": null,
+      "level": null,
+      "question": "What else do you want to learn and do?",
+      "answer": "Learn how to turn real incidents and small backend builds into clear 3-minute explanations — written posts first, maybe calm screen-recorded walkthroughs later — so I can get comfortable presenting and attract better remote Go contracts.",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 14,
+      "round": "direction",
+      "topic": null,
+      "level": null,
+      "question": "Are you building a personal brand, a company brand, or both? What is it about?",
+      "answer": "A personal brand under my own name. Boring, reliable Go backend engineering for small African businesses and lean teams — payments, webhooks, keeping bills low on cheap servers.",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 15,
+      "round": "direction",
+      "topic": null,
+      "level": null,
+      "question": "Who would you like to help, and what changed your own life the most?",
+      "answer": "Junior backend developers in East Africa who know how to code late into the night on shaky Wi-Fi, have built real things, but stay invisible because they feel awkward explaining their work. What changed my life most was getting that first weekend invoice client to pay 3,000 KES for something tiny I built — it proved I didn't need a Silicon Valley job title for my code to matter.",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    }
+  ]
+}
