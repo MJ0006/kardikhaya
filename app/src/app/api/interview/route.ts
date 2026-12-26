@@ -48,6 +48,9 @@ export async function POST(request: Request) {
     let rawN: number | null = null;
     let answer: string | null = null;
     let skip = false;
+    // What the page tried to save before, when that failed.
+    const earlier =
+      typeof record.earlier === "string" ? record.earlier.trim() : null;
 
     if (!hasN) {
       if (hasAnswer || hasSkip) {
@@ -145,6 +148,19 @@ export async function POST(request: Request) {
             .is("answer", null)
             .eq("skipped", false);
           if (updateError) throw updateError;
+        } else if (
+          answer !== null &&
+          existing.answer !== null &&
+          existing.answer !== answer &&
+          existing.answer === earlier
+        ) {
+          // This page saved it, but never got the reply, and they changed the text before trying again.
+          const { error: changeError } = await admin
+            .from("answers")
+            .update({ answer, notes: null, depth: null })
+            .eq("user_id", userId)
+            .eq("n", rawN);
+          if (changeError) throw changeError;
         }
       } else {
         const open = openQuestion(rows, topics, lang.code);

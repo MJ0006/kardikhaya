@@ -12,6 +12,7 @@ export function ActionButton({
   auto,
   disabled,
   onDone,
+  onError,
 }: {
   label: string;
   url: string;
@@ -20,6 +21,7 @@ export function ActionButton({
   auto?: boolean;
   disabled?: boolean;
   onDone: (reply: unknown) => void;
+  onError?: (code: string) => void;
 }) {
   const [running, setRunning] = useState(Boolean(auto));
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -37,7 +39,9 @@ export function ActionButton({
       const reply = await post(url, body, method);
       onDone(reply);
     } catch (err) {
-      setErrorCode(err instanceof PostError ? err.code : "failed");
+      const code = err instanceof PostError ? err.code : "failed";
+      setErrorCode(code);
+      onError?.(code);
     } finally {
       setRunning(false);
     }

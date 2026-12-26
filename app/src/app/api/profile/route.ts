@@ -83,6 +83,8 @@ export async function POST() {
       .from("profiles")
       .update({ profile, map, built_from: used })
       .eq("user_id", userId)
+      // Whoever changed the language in the meantime gets a new profile in that language.
+      .eq("language", row.language)
       .lt("built_from", used);
     if (updateError) throw updateError;
 

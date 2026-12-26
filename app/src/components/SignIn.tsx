@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { clearDrafts } from "@/lib/draft";
 import { createClient } from "@/lib/supabase/browser";
 import en from "@/messages/en.json";
 
@@ -53,7 +54,8 @@ export function SignOutButton() {
 
   async function handleClick() {
     const supabase = createClient();
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (!error) clearDrafts();
     router.refresh();
   }
 

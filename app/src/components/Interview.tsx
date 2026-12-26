@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -31,7 +32,10 @@ export function Interview({
   userId: string;
   initialQuestion: InterviewStep;
 }) {
+  const router = useRouter();
   const [question, setQuestion] = useState<InterviewStep>(initialQuestion);
+  const [alreadyAnswered, setAlreadyAnswered] = useState(false);
+  const [earlier, setEarlier] = useState<string>();
   const [heard, setHeard] = useState<string | null>(null);
   const [weakPoints, setWeakPoints] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -164,6 +168,7 @@ export function Interview({
   function handleReply(reply: unknown) {
     stopSound();
     setText("");
+    setEarlier(undefined);
     setSpeakError(null);
     focusNextRef.current = true;
 
@@ -332,14 +337,20 @@ export function Interview({
           className="flex flex-wrap items-start gap-3"
           onClickCapture={stopOnButtonClick}
         >
-          <ActionButton
-            key={`save-${question.n}`}
-            label={en.saveAnswer}
-            url="/api/interview"
-            body={{ n: question.n, answer: text }}
-            disabled={busy || empty || tooLong}
-            onDone={handleReply}
-          />
+          {!alreadyAnswered && (
+            <ActionButton
+              key={`save-${question.n}`}
+              label={en.saveAnswer}
+              url="/api/interview"
+              body={{ n: question.n, answer: text, earlier }}
+              disabled={busy || empty || tooLong}
+              onDone={handleReply}
+              onError={(code) => {
+                setEarlier(text);
+                setAlreadyAnswered(code === "wrong_state");
+              }}
+            />
+          )}
           {canSkip && empty && !busy && (
             <ActionButton
               key={`skip-${question.n}`}
@@ -350,6 +361,24 @@ export function Interview({
             />
           )}
         </div>
+
+        {alreadyAnswered && (
+          <div className="flex flex-col items-start gap-3">
+            <p role="alert" className="text-sm font-medium text-foreground">
+              {en.alreadyAnswered}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setAlreadyAnswered(false);
+                router.refresh();
+              }}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-background px-5 py-2.5 text-base font-semibold text-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              {en.goOn}
+            </button>
+          </div>
+        )}
 
         {question.round !== "basics" && (
           <Link

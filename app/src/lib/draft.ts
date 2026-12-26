@@ -54,6 +54,17 @@ function writeDraft(key: string, value: string) {
   }
 }
 
+// For a computer that several people use.
+export function clearDrafts() {
+  try {
+    for (const key of Object.keys(window.localStorage)) {
+      if (key.startsWith("draft:")) window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
 export function useDraft(
   key: string,
 ): [string, (change: string | ((old: string) => string)) => void] {

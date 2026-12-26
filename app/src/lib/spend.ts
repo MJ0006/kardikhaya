@@ -29,19 +29,39 @@ export async function spend(
   }
 }
 
+// Adds what a call cost above the price taken before it. It counts even above the limit, because Sarvam has billed it already.
+export async function spendMore(
+  userId: string,
+  kind: string,
+  rupees: number,
+): Promise<void> {
+  if (rupees <= 0) return;
+  const { error } = await createAdminClient()
+    .from("api_calls")
+    .insert({ user_id: userId, kind, rupees });
+  // The person gets their result all the same.
+  if (error) console.error(error);
+}
+
 export async function creditsLeft(userId: string): Promise<number> {
   const admin = createAdminClient();
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { data, error } = await admin
-    .from("api_calls")
-    .select("rupees")
-    .eq("user_id", userId)
-    .gt("created_at", since);
-  if (error) throw error;
 
   let total = 0;
-  for (const row of data ?? []) {
-    total += Number(row.rupees);
+  // The database gives at most 1,000 rows at a time.
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await admin
+      .from("api_calls")
+      .select("rupees")
+      .eq("user_id", userId)
+      .gt("created_at", since)
+      .order("id")
+      .range(from, from + 999);
+    if (error) throw error;
+    for (const row of data) {
+      total += Number(row.rupees);
+    }
+    if (data.length < 1000) break;
   }
   return Math.max(0, Math.floor(500 - 10 * total));
 }

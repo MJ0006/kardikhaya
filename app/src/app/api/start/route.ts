@@ -23,6 +23,13 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient();
+    const { data: before, error: beforeError } = await admin
+      .from("profiles")
+      .select("language")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (beforeError) throw beforeError;
+
     const { error } = await admin
       .from("profiles")
       .upsert(
@@ -31,6 +38,17 @@ export async function POST(request: Request) {
         { onConflict: "user_id" },
       );
     if (error) throw error;
+
+    if (before && before.language !== language) {
+      // Questions that wait for an answer are in the old language. The interview writes them again.
+      const { error: waitingError } = await admin
+        .from("answers")
+        .delete()
+        .eq("user_id", userId)
+        .is("answer", null)
+        .eq("skipped", false);
+      if (waitingError) throw waitingError;
+    }
 
     return { ok: true };
   });

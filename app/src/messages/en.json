@@ -47,6 +47,7 @@
   "micStopped": "The microphone stopped. Press the button to go on.",
   "saveAnswer": "Save and go on",
   "answerTooLong": "This answer is longer than 100,000 characters. Move the last part to your next answer.",
+  "alreadyAnswered": "This question already has a saved answer, so your last changes are not saved. Copy them if you need them, then go on.",
   "interviewDone": "Your interview is finished, and every answer is saved.",
   "openProfile": "Open my profile",
   "seeProfile": "See my profile",

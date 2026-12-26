@@ -1,6 +1,6 @@
 import { SarvamAI, SarvamAIClient, SarvamAIError } from "sarvamai";
 import { languages, type LanguageCode } from "./languages";
-import { spend } from "./spend";
+import { spend, spendMore } from "./spend";
 
 let client: SarvamAIClient | undefined;
 
@@ -17,6 +17,8 @@ function getClient(): SarvamAIClient {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const TEXT_RUPEES = 0.15;
+const VOICE_RUPEES_PER_SECOND = 0.01;
 const DOC_POLL_MS = 5_000;
 const DOC_TIMEOUT_MS = 4 * 60 * 1_000;
 
@@ -52,8 +54,10 @@ export async function askJson<T>(
     },
   ] as SarvamAI.ChatCompletionRequestMessage[];
 
+  let paid = false;
   for (let attempt = 1; ; attempt++) {
-    if (userId !== null) await spend(userId, "text", 0.15);
+    if (userId !== null && !paid) await spend(userId, "text", TEXT_RUPEES);
+    paid = true;
     try {
       const res = await getClient().chat.completionsV2({
         model: "sarvam-105b",
@@ -65,10 +69,19 @@ export async function askJson<T>(
         messages: asked,
         response_format: { type: "json_schema", json_schema: { name, schema, strict: true } },
       });
+      if (userId !== null && res.usage) {
+        // Very long answers cost more than the usual price.
+        const { prompt_tokens, completion_tokens } = res.usage;
+        await spendMore(userId, "text", (prompt_tokens * 10 + completion_tokens * 25) / 1_000_000 - TEXT_RUPEES);
+      }
       return JSON.parse(res.choices[0]?.message.content ?? "") as T;
     } catch (err) {
       if (attempt === 5) throw err;
-      if (err instanceof SyntaxError) continue;
+      if (err instanceof SyntaxError) {
+        // Sarvam bills a broken answer, but not a refused call.
+        paid = false;
+        continue;
+      }
       if (err instanceof SarvamAIError && (err.statusCode === 429 || err.statusCode === 503)) {
         await sleep(5_000);
         continue;
@@ -215,12 +228,16 @@ export async function transcribe(
   file: SarvamAI.DictateRequest["file"],
   seconds: number,
 ): Promise<string> {
-  if (userId !== null) await spend(userId, "transcribe", seconds * 0.01);
+  if (userId !== null) await spend(userId, "transcribe", seconds * VOICE_RUPEES_PER_SECOND);
   const res = await getClient().dictate.transcribe({
     file,
     language_code: "auto",
     mode: "codemix",
   });
+  // seconds is a guess from the size of the file. A strongly compressed file is much longer.
+  if (userId !== null) {
+    await spendMore(userId, "transcribe", (res.usage.audio_duration_s - seconds) * VOICE_RUPEES_PER_SECOND);
+  }
   return res.text;
 }
 
