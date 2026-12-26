@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Credits } from "@/components/Credits";
 import { SignInButton, SignOutButton } from "@/components/SignIn";
 import { StartForm } from "@/components/StartForm";
+import { basicsDone, type Answer } from "@/lib/interview";
 import type { LanguageCode } from "@/lib/languages";
 import { creditsLeft } from "@/lib/spend";
 import { createClient, getUserId } from "@/lib/supabase/server";
@@ -54,7 +55,18 @@ async function Account({
     );
   }
 
-  const left = await creditsLeft(userId);
+  const [left, { data: answers, error: answersError }] = await Promise.all([
+    creditsLeft(userId),
+    supabase
+      .from("answers")
+      .select("round, answer, follows")
+      .eq("user_id", userId),
+  ]);
+  if (answersError) throw answersError;
+
+  const ready = basicsDone(
+    (answers ?? []) as Pick<Answer, "round" | "answer" | "follows">[],
+  );
 
   return (
     <div className="flex min-h-28 flex-col gap-4 rounded-2xl border border-border bg-surface p-4">
@@ -62,10 +74,10 @@ async function Account({
       <StartForm savedLanguage={profile.language as LanguageCode} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href="/interview"
+          href={ready ? "/profile" : "/interview"}
           className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-base font-semibold text-accent-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          {en.homeNext}
+          {ready ? en.openProfile : en.homeNext}
         </Link>
         <SignOutButton />
       </div>

@@ -12,8 +12,9 @@ import {
 import { ActionButton } from "@/components/ActionButton";
 import { VoiceInput } from "@/components/VoiceInput";
 import { useDraft } from "@/lib/draft";
-import type { Question, Round } from "@/lib/interview";
+import type { Question } from "@/lib/interview";
 import { PostError, blockedCodes, errorMessages, post } from "@/lib/post";
+import { roundNames } from "@/lib/rounds";
 import en from "@/messages/en.json";
 
 const MAX_ANSWER = 100_000;
@@ -22,14 +23,6 @@ type InterviewStep = Question | "write" | null;
 type InterviewReply =
   | { done: true }
   | (Question & { heard?: string; weak_points?: string[] });
-
-const roundNames: Record<Round, string> = {
-  basics: en.roundBasics,
-  depth: en.roundDepth,
-  open: en.roundOpen,
-  weak: en.roundWeak,
-  direction: en.roundDirection,
-};
 
 export function Interview({
   userId,
@@ -207,7 +200,7 @@ export function Interview({
 
   if (question === null) {
     return (
-      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
+      <section className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-5">
         <h1
           ref={headingRef}
           tabIndex={-1}
@@ -215,6 +208,12 @@ export function Interview({
         >
           {en.interviewDone}
         </h1>
+        <Link
+          href="/profile"
+          className="inline-flex min-h-11 items-center justify-center self-start rounded-xl bg-accent px-5 py-2.5 text-base font-semibold text-accent-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {en.seeProfile}
+        </Link>
       </section>
     );
   }
@@ -354,7 +353,7 @@ export function Interview({
 
         {question.round !== "basics" && (
           <Link
-            href="/"
+            href="/profile"
             className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-muted underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {en.finishLater}

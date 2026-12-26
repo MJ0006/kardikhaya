@@ -25,7 +25,11 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const { error } = await admin
       .from("profiles")
-      .upsert({ user_id: userId, language }, { onConflict: "user_id" });
+      .upsert(
+        // Reset built_from so the profile is written again in the new language.
+        { user_id: userId, language, built_from: 0 },
+        { onConflict: "user_id" },
+      );
     if (error) throw error;
 
     return { ok: true };

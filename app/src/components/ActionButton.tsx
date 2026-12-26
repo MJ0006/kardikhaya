@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { PostError, blockedCodes, errorMessages, post } from "@/lib/post";
 import en from "@/messages/en.json";
 
@@ -8,17 +8,22 @@ export function ActionButton({
   label,
   url,
   body,
+  method,
+  auto,
   disabled,
   onDone,
 }: {
   label: string;
   url: string;
   body: unknown;
+  method?: "POST" | "PATCH";
+  auto?: boolean;
   disabled?: boolean;
   onDone: (reply: unknown) => void;
 }) {
-  const [running, setRunning] = useState(false);
+  const [running, setRunning] = useState(Boolean(auto));
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const started = useRef(false);
 
   const blocked = errorCode !== null && blockedCodes.has(errorCode);
   const buttonText = running
@@ -27,17 +32,30 @@ export function ActionButton({
       ? en.tryAgain
       : label;
 
-  async function handleClick() {
-    setRunning(true);
-    setErrorCode(null);
+  async function run() {
     try {
-      const reply = await post(url, body);
+      const reply = await post(url, body, method);
       onDone(reply);
     } catch (err) {
       setErrorCode(err instanceof PostError ? err.code : "failed");
     } finally {
       setRunning(false);
     }
+  }
+
+  // With auto it presses itself once.
+  const startAlone = useEffectEvent(() => {
+    if (auto && !started.current) {
+      started.current = true;
+      void run();
+    }
+  });
+  useEffect(() => startAlone(), []);
+
+  function handleClick() {
+    setRunning(true);
+    setErrorCode(null);
+    void run();
   }
 
   return (

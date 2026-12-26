@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  basicsDone,
   fixedQuestions,
   next,
   openQuestion,
@@ -306,5 +307,14 @@ describe("openQuestion", () => {
       ...[7, 8, 9, 10].map((n) => row(n, "direction")),
     ];
     expect(openQuestion(answers, [], "en-IN")).toBeNull();
+  });
+});
+
+describe("basicsDone", () => {
+  it("needs all four questions of round 1, without counting the follow-ups", () => {
+    const three = fourBasics().slice(0, 3);
+    expect(basicsDone([...three, row(4, "basics", { follows: 3 })])).toBe(false);
+    expect(basicsDone([...three, row(4, "basics", { answer: null })])).toBe(false);
+    expect(basicsDone(fourBasics())).toBe(true);
   });
 });

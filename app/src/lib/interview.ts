@@ -296,6 +296,13 @@ export function next(
   return null;
 }
 
+// Round 1 is enough for a first profile.
+export function basicsDone(
+  answers: Pick<Answer, "round" | "answer" | "follows">[],
+): boolean {
+  return answers.filter((a) => a.round === "basics" && a.answer !== null && !a.follows).length >= 4;
+}
+
 // The question to show now. "write" means that the AI has to write it first, null that the interview is finished.
 // topics is null until the AI has picked them after round 1.
 export function openQuestion(

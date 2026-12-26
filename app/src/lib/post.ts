@@ -27,12 +27,13 @@ const TIMEOUT_MS = 90_000;
 export async function post<T = unknown>(
   url: string,
   body: unknown,
+  method: "POST" | "PATCH" = "POST",
 ): Promise<T> {
   const isFormData = body instanceof FormData;
   let response: Response;
   try {
     response = await fetch(url, {
-      method: "POST",
+      method,
       headers: isFormData ? undefined : { "Content-Type": "application/json" },
       body: isFormData ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
