@@ -3,12 +3,14 @@ import type { Answer } from "./interview";
 import { groupAnswers } from "./facts";
 import { textIn } from "./prompts/common";
 import {
+  factsMessages,
   factsSchema,
   mapSchema,
   ownPhrases,
-  toProfile,
+  sentencesOf,
   type RawProfile,
 } from "./prompts/profile";
+import { toProfile, worksOf } from "./make-profile";
 
 it("keeps only what the person really said, once", () => {
   const answers = [
@@ -44,34 +46,75 @@ it("puts a long answer alone, and at most three short ones together", () => {
   ]);
 });
 
-it("asks for more facts from a longer answer", () => {
-  const { properties } = factsSchema([
-    { answer: "My own name." },
-    { answer: "I paint. ".repeat(30) },
-  ] as Answer[]) as { properties: Record<string, unknown> };
-  expect(properties.answer_1).toMatchObject({ minItems: 1, maxItems: 4 });
-  expect(properties.answer_2).toMatchObject({ minItems: 4, maxItems: 9 });
+it("cuts an answer into sentences and loses nothing", () => {
+  expect(
+    sentencesOf(
+      "Pricing! My hands shake when I say it. I used ON CONFLICT ... DO NOTHING for it. It cost Rs. 500 for the first one. OK.",
+    ),
+  ).toEqual([
+    "Pricing! My hands shake when I say it.",
+    "I used ON CONFLICT ... DO NOTHING for it.",
+    "It cost Rs. 500 for the first one. OK.",
+  ]);
+  expect(sentencesOf("मैं ब्लाउज बनाती हूँ और बेचती हूँ। मेरे पास दो मशीनें हैं, एक नई है।")).toHaveLength(2);
+  expect(sentencesOf("English")).toEqual(["English"]);
 });
 
-it("keeps their own projects and what did not work out", () => {
-  const thing = { name: "Checking wallets", for_whom: "friends", experience: "Daily." };
-  const raw = {
-    main_activity: thing,
-    projects: [{ ...thing, name: "CoinDCX", whose: "somebody else's" }],
-    tried: [
-      { what: "You posted 3 Reels.", result: "did not work out" },
-      { what: "You saved your money.", result: "went well" },
-    ],
-  } as RawProfile;
-  const told = { facts: ["You check wallets."], phrases: [] };
-  expect(toProfile(raw, told)).toMatchObject({
-    projects: [thing],
-    tried: ["You posted 3 Reels."],
-    facts: told.facts,
-  });
+// "You saved her bangles" and "You fear ..." came from such words in the prompt, and a least number of facts made it invent some.
+it("asks for facts without examples and without a number of facts", () => {
+  const ravi = { question: "What do you know?", answer: "I am Ravi." } as Answer;
+  const asked = factsMessages("తెలుగు", ravi, [ravi], ["I am Ravi."])[1].content as string;
+  expect(asked).toContain("Question: What do you know?\nAnswer: I am Ravi.");
+  expect(asked).toContain("line_1: I am Ravi.");
+  expect(asked).not.toMatch(/\b(saved|fear|earned|never|do not|for example|such as)\b/i);
+  expect(factsSchema(2).properties).toMatchObject({ line_1: { type: "string" }, line_2: { type: "string" } });
+});
 
-  raw.projects.push({ ...thing, name: "My blog", whose: "their own" });
-  expect(toProfile(raw, told).projects).toEqual([{ ...thing, name: "My blog" }]);
+const none = { about: 0, known: 0, gaps: 0, goal: 0, tried: 0, project: null };
+
+it("puts the facts into the profile word for word", () => {
+  const facts = ["You are Meena.", "You paint.", "You cannot ask a price.", "Your show was empty.", "You want to sell."];
+  const raw = {
+    projects: [{ name: "Paintings", for_whom: "a cafe", whose: "their own" }],
+  } as RawProfile;
+  expect(
+    toProfile(raw, { facts, phrases: [] }, [
+      { ...none, about: 0.96, gaps: 0.88 },
+      { ...none, known: 0.9, project: 0 },
+      { ...none, gaps: 0.8, known: 0.3, project: 0 },
+      { ...none, tried: 0.9 },
+      { ...none, goal: 0.9 },
+    ]),
+  ).toMatchObject({
+    facts,
+    summary: "You are Meena. You want to sell.",
+    known: ["You paint."],
+    gaps: ["You cannot ask a price."],
+    tried: ["Your show was empty."],
+    goal: "You want to sell.",
+    projects: [{ name: "Paintings", for_whom: "a cafe", experience: "You paint. You cannot ask a price." }],
+  });
+});
+
+it("always has something that is hard, because the ideas start from it", () => {
+  const raw = { main_activity: { name: "Driving", for_whom: "passengers" }, projects: [] } as unknown as RawProfile;
+  const facts = ["You drive.", "English is new to you."];
+  const profile = toProfile(raw, { facts, phrases: [] }, [none, { ...none, gaps: 0.4 }]);
+  expect(profile.gaps).toEqual(["English is new to you."]);
+  expect(profile.projects).toEqual([{ name: "Driving", for_whom: "passengers", experience: "" }]);
+});
+
+it("keeps their own work, and their main activity when they have none", () => {
+  const thing = { name: "Checking wallets", for_whom: "friends" };
+  const used = { ...thing, name: "CoinDCX", whose: "somebody else's" as const };
+  const blog = { ...thing, name: "My blog", whose: "their own" as const };
+  const raw = { main_activity: thing, projects: [used] } as unknown as RawProfile;
+  expect(worksOf(raw)).toEqual([{ ...thing, whose: "their own" }, used]);
+
+  raw.projects = [used, blog];
+  const sorted = [{ ...none, project: 0 }, { ...none, project: 1 }];
+  const profile = toProfile(raw, { facts: ["You use CoinDCX.", "You write."], phrases: [] }, sorted);
+  expect(profile.projects).toEqual([{ name: "My blog", for_whom: "friends", experience: "You write." }]);
 });
 
 it("allows only English letters for whoever chose English", () => {

@@ -1,16 +1,12 @@
-import { factsFrom } from "@/lib/facts";
 import { HttpError, handle } from "@/lib/http";
 import { basicsDone, type Answer } from "@/lib/interview";
 import { languages } from "@/lib/languages";
+import { makeProfile } from "@/lib/make-profile";
 import {
   mapMessages,
   mapSchema,
-  profileMessages,
-  profileSchema,
-  toProfile,
   withEdits,
   type BrandMap,
-  type RawProfile,
 } from "@/lib/prompts/profile";
 import { askJson } from "@/lib/sarvam";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -58,14 +54,7 @@ export async function POST() {
       throw new Error(`Unknown language code: ${row.language}`);
     }
 
-    const told = await factsFrom(userId, lang.name, answers);
-    const raw = await askJson<RawProfile>(
-      userId,
-      "profile",
-      profileSchema,
-      profileMessages(lang.name, told.facts),
-    );
-    const profile = toProfile(raw, told);
+    const profile = await makeProfile(userId, lang.name, answers);
 
     const map = await askJson<BrandMap>(
       userId,

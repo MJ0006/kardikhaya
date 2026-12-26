@@ -2,10 +2,10 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { factsFrom } from "../src/lib/facts";
 import { fixedQuestions, next, type Answer } from "../src/lib/interview";
 import { languages, type LanguageCode } from "../src/lib/languages";
 import { makeLesson } from "../src/lib/make-day";
+import { makeProfile } from "../src/lib/make-profile";
 import { pickIdeas } from "../src/lib/pick";
 import {
   ideasMessages,
@@ -17,12 +17,8 @@ import type { Lesson } from "../src/lib/prompts/lesson";
 import {
   mapMessages,
   mapSchema,
-  profileMessages,
-  profileSchema,
-  toProfile,
   type BrandMap,
   type Profile,
-  type RawProfile,
 } from "../src/lib/prompts/profile";
 import {
   depthCriteria,
@@ -352,18 +348,9 @@ async function main() {
   }
 
   const answered = data.answers.filter((a) => a.answer !== null);
-  const told = await timed("facts", () =>
-    factsFrom(null, languageName, answered),
+  const profile = await timed("profile", () =>
+    makeProfile(null, languageName, answered),
   );
-  const raw = await timed("profile", () =>
-    askJson<RawProfile>(
-      null,
-      "profile",
-      profileSchema,
-      profileMessages(languageName, told.facts),
-    ),
-  );
-  const profile = toProfile(raw, told);
   const map = await timed("map", () =>
     askJson<BrandMap>(
       null,

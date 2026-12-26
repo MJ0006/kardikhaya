@@ -121,25 +121,49 @@ export async function decide(
   };
 }
 
-// Many questions about the same thing in one call. Gives the score of each.
+const PRISM_RUPEES = 0.05;
+
+// Many questions about the same thing in one call.
+export async function judge(
+  userId: string | null,
+  state: Record<string, unknown>,
+  questions: Record<string, SarvamAI.SystemOneQuestion>,
+): Promise<Record<string, SarvamAI.SystemOneAnswer>> {
+  if (userId !== null) await spend(userId, "decide", PRISM_RUPEES);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await getClient().decisions.create({ model: "sarvam-prism", state, questions });
+      if (userId !== null) {
+        await spendMore(userId, "decide", (res.usage.input_tokens * 4) / 1_000_000 - PRISM_RUPEES);
+      }
+      return res.answers;
+    } catch (err) {
+      const busy =
+        err instanceof SarvamAIError && (err.statusCode === 429 || err.statusCode === 503);
+      if (!busy || attempt === 5) throw err;
+      await sleep(5_000);
+    }
+  }
+}
+
+// Gives the score of each question.
 export async function decideAll(
   userId: string | null,
   state: Record<string, unknown>,
   questions: { question: string; criteria: string[] }[],
 ): Promise<number[]> {
-  if (userId !== null) await spend(userId, "decide", 0.05);
-  const res = await getClient().decisions.create({
-    model: "sarvam-prism",
+  const answers = await judge(
+    userId,
     state,
-    questions: Object.fromEntries(
+    Object.fromEntries(
       questions.map(({ question, criteria }, i) => [
         `q${i}`,
         { type: "score" as const, instructions: question, criteria },
       ]),
     ),
-  });
+  );
   return questions.map((_, i) => {
-    const answer = res.answers[`q${i}`];
+    const answer = answers[`q${i}`];
     if (!answer || answer.type !== "score") {
       throw new Error("Unexpected decision answer type");
     }

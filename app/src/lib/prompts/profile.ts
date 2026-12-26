@@ -1,5 +1,6 @@
 import type { SarvamAI } from "sarvamai";
 import type { Answer } from "../interview";
+import { languages } from "../languages";
 import { system } from "./common";
 
 export type BrandType = "personal" | "company" | "both" | "none";
@@ -17,11 +18,14 @@ export function projectLabel(project: Project): string {
   return `${project.name}, for ${project.for_whom}`;
 }
 
-// What the model writes. The labels let the code sort out what it mixes up.
-export type RawProfile = Omit<Profile, "facts" | "phrases" | "projects" | "tried"> & {
-  projects: (Project & { whose: "their own" | "somebody else's" })[];
-  main_activity: Project;
-  tried: { what: string; result: "did not work out" | "went well" | "still goes on" }[];
+// What the model writes. The label lets the code sort out what it mixes up.
+type RawProject = { name: string; for_whom: string };
+export type RawProfile = Pick<
+  Profile,
+  "first_name" | "interests" | "skill_focus" | "brand"
+> & {
+  main_activity: RawProject;
+  projects: (RawProject & { whose: "their own" | "somebody else's" })[];
 };
 
 export type Profile = {
@@ -42,37 +46,43 @@ export type Profile = {
 
 export type Facts = { facts: string[]; phrases: string[] };
 
-// One list for each answer, with a least and a most number of facts that grow with its length.
-// Without the least the model often stops after one fact, and without the most it repeats what it knows.
-export const factsSchema = (answers: Answer[]) => {
-  const lists = answers.map((a, i) => {
-    const length = (a.notes ?? a.answer ?? "").length;
-    return [
-      `answer_${i + 1}`,
-      {
-        type: "array",
-        items: { type: "string" },
-        minItems: Math.min(12, 1 + Math.floor(length / 90)),
-        maxItems: 3 + Math.ceil(length / 50),
-      },
-    ];
-  });
+const text = { type: "string" };
+
+// Our code cuts the answers into sentences, and each one is told back once. So nothing gets lost, and nothing has to be made up to fill a list.
+export function sentencesOf(answer: string): string[] {
+  const sentences: string[] = [];
+  let start = "";
+  for (const piece of answer.split(/(?<=[^.][.!?।॥])\s+(?!\d)|\n+/)) {
+    start = `${start} ${piece}`.trim();
+    // "Pricing!" says more together with the next sentence.
+    if (start.length < 25) continue;
+    sentences.push(start);
+    start = "";
+  }
+  if (start) sentences.push(`${sentences.pop() ?? ""} ${start}`.trim());
+  return sentences;
+}
+
+// No pattern here: on so many texts it made the call hang until the time limit.
+export function factsSchema(count: number) {
+  const lines = Array.from({ length: count }, (_, i) => `line_${i + 1}`);
   return {
     type: "object",
     properties: {
-      ...Object.fromEntries(lists),
-      phrases: { type: "array", items: { type: "string" }, maxItems: 4 },
+      ...Object.fromEntries(lines.map((name) => [name, text])),
+      phrases: { type: "array", items: text, maxItems: 4 },
     },
-    required: [...lists.map(([name]) => name), "phrases"],
+    required: [...lines, "phrases"],
     additionalProperties: false,
   };
-};
+}
 
 // The first of two steps. In one step, a part of what people told was lost or turned around.
 export function factsMessages(
   languageName: string,
   first: Answer,
   answers: Answer[],
+  lines: string[],
 ): SarvamAI.ChatCompletionRequestMessage[] {
   return [
     system(languageName),
@@ -82,33 +92,35 @@ export function factsMessages(
 ${first.notes ?? first.answer}
 </who_they_are>
 <answers>
-${answers.map((a, i) => `answer_${i + 1}\nQ: ${a.question}\nA: ${a.notes ?? a.answer}`).join("\n\n")}
+${answers.map((a) => `Question: ${a.question}\nAnswer: ${a.notes ?? a.answer}`).join("\n\n")}
 </answers>
+<lines>
+${lines.map((said, i) => `line_${i + 1}: ${said}`).join("\n")}
+</lines>
 
-Write down everything this person told in <answers>, so that nothing gets lost. A profile will be made from your list, without the answers. <who_they_are> only tells you whom you speak to.
-- answer_1 and the others: what that one answer tells, from its first sentence to its last. One short sentence for each thing: what they do, use, know and do not know, what they made, earned, lost or saved, with every number, name, price and date, who comes to them and for what, what they tried and what came of it, what they fear, want and enjoy. Each thing once. Leave out what makes no sense, and never write that something is unknown.
-  Speak to them with the polite "you" in every sentence, never as he, she, they, "the person" or with their name. Where the language marks gender, use the forms that they use about themselves.
-  Keep exactly who did what to whom, and what came before what. Whoever took something out before a loss did not lose it: say that they saved it, and how they knew. When others ask them for help, they are the one who helps.
-  Put the reason and the result into the same sentence when they told both.
-- phrases: up to 4 pieces of 3 to 12 words, copied letter by letter from the A: lines, that sound most like them and make sense alone. Keep their exact spelling and alphabet, even where they mix two alphabets. Do not translate, rewrite, or add quotes or ellipses.
-The answers may be typed in the letters of another language. Write the facts in ${languageName} and in the ${languageName} alphabet. Only phrases keep their spelling.`,
+The lines are single sentences from the answers of one person. Write each line again as a plain fact about the life of this person, spoken to them. <who_they_are> and <answers> only help you to understand the lines.
+- line_1 and the others: the whole content of that one line and nothing from the other lines, in one or two sentences that state the thing itself, with every number, name, price, date and reason in it.
+  The word for this person is the polite "${languages.find((l) => l.name === languageName)?.you}", from the first line to the last. Their own name stays in. All other people stay who they are, with what they did, lost, wanted or felt. What did not happen stays not done, and a wish or a plan stays a wish or a plan: an answer to what they want, or whom they want to help, tells what they want.
+  Each line has to be clear to somebody who reads only that line: where it says "it", "that" or "they", or leaves out a word, write what is meant. A line of a few words becomes a whole sentence that gives the answer to its question.
+  Where the language marks gender, use the forms that they use about themselves.
+  A line that makes no sense becomes an empty text.
+- phrases: up to 4 pieces of 3 to 12 words, copied letter by letter from <answers>, that sound most like them and make sense alone. Keep their exact spelling and alphabet, even where they mix two alphabets.
+The answers may be typed in the letters of another language. Write the lines in ${languageName} and in the ${languageName} alphabet. Only phrases keep their spelling.`,
     },
   ];
 }
 
+const project = { name: text, for_whom: text };
+
+// Only names and single words. The sentences of the profile are the facts themselves, because the model changed them when it wrote them again.
 export const profileSchema = {
   type: "object",
   properties: {
-    first_name: { type: "string" },
-    summary: { type: "string" },
+    first_name: text,
     main_activity: {
       type: "object",
-      properties: {
-        name: { type: "string" },
-        for_whom: { type: "string" },
-        experience: { type: "string" },
-      },
-      required: ["name", "for_whom", "experience"],
+      properties: project,
+      required: ["name", "for_whom"],
       additionalProperties: false,
     },
     projects: {
@@ -117,36 +129,15 @@ export const profileSchema = {
       items: {
         type: "object",
         properties: {
-          name: { type: "string" },
+          ...project,
           whose: { type: "string", enum: ["their own", "somebody else's"] },
-          for_whom: { type: "string" },
-          experience: { type: "string" },
         },
-        required: ["name", "whose", "for_whom", "experience"],
+        required: ["name", "for_whom", "whose"],
         additionalProperties: false,
       },
     },
-    known: { type: "array", items: { type: "string" }, maxItems: 6 },
-    gaps: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 4 },
-    tried: {
-      type: "array",
-      maxItems: 5,
-      items: {
-        type: "object",
-        properties: {
-          what: { type: "string" },
-          result: {
-            type: "string",
-            enum: ["did not work out", "went well", "still goes on"],
-          },
-        },
-        required: ["what", "result"],
-        additionalProperties: false,
-      },
-    },
-    interests: { type: "array", items: { type: "string" }, maxItems: 5 },
-    goal: { type: "string" },
-    skill_focus: { type: "string" },
+    interests: { type: "array", items: text, maxItems: 5 },
+    skill_focus: text,
     brand: {
       type: "string",
       enum: ["personal", "company", "both", "none"],
@@ -154,14 +145,9 @@ export const profileSchema = {
   },
   required: [
     "first_name",
-    "summary",
     "main_activity",
     "projects",
-    "known",
-    "gaps",
-    "tried",
     "interests",
-    "goal",
     "skill_focus",
     "brand",
   ],
@@ -170,32 +156,29 @@ export const profileSchema = {
 
 export function profileMessages(
   languageName: string,
+  first: Answer,
   facts: string[],
 ): SarvamAI.ChatCompletionRequestMessage[] {
   return [
     system(languageName),
     {
       role: "user",
-      content: `<facts>
+      content: `<who_they_are>
+${first.notes ?? first.answer}
+</who_they_are>
+<facts>
 ${facts.join("\n")}
 </facts>
 
-Build a profile of this person using only <facts>. There, "you" is this person.
-- first_name: the name they call themselves. Empty string if they did not say one.
+The facts are about one person, spoken to them: "you" is this person. Fill in the fields.
+- first_name: their first name, when they say it in <who_they_are>. Otherwise an empty string.
 - brand: personal, company, both, or none. Write none when they did not say what people should know them by.
-- summary: 3 to 6 sentences: who they are, what they do, what they are proud of or did well, what others come to them for, and what they want.
-- main_activity: the one thing they spend most of their time on. name: 2 to 6 words that say what they do, never the name of an app or a company. for_whom: who already gets something from it, such as friends who ask them, or they themselves. experience: as in projects, with everything they use for it.
-- projects: go through all facts and list every site, product, service or shop they talk about, up to 5, each with a name of 2 to 6 words and for_whom, the people who read, use or buy it. A site for one group and a service for another are two projects, even when they use the same skill for both. Never put two groups into one for_whom. What they only want to learn or find interesting is not a project. An empty list when there is none.
+- main_activity: the one thing they spend most of their time on. name: 2 to 6 words that say what they do, never the name of an app or a company. for_whom: who gets something from it, in 1 to 8 words.
+- projects: go through all facts and list every work, site, product, service or shop they talk about, up to 5, each with a name of 2 to 6 words and for_whom, the people who read, use or buy it, in 1 to 8 words. A site for one group and a service for another are two projects, even when they use the same skill for both. One shop or service is one project under one name, with everything they made, tried or changed there. Never put two groups into one for_whom. What they only want to learn or find interesting is not a project. An empty list when there is none.
   whose: "their own" only when they made it, run it or are paid for it. An app, exchange, website or company that they only use is "somebody else's".
-  experience: what really happened in this project, in 2 to 8 full sentences, with every number (hours, prices, dates, results) and what people said, when they told it. Include offers, mistakes and bad days. Everything they told goes into the project it belongs to, and nothing into two. Never write that something was not said.
-- known: 3 to 6 things they can already do, each in 3 to 10 of your own words. Never put a gap, a wish or half a sentence here.
-- gaps: 2 to 4 things they cannot do yet or are afraid of, each in 3 to 12 of your own words.
-- tried: up to 5 things they once did for their goal, the ones that disappointed them first: something they deleted, stopped, gave up, were ashamed of, got no answer to, or that broke down half way. Look at every fact. An empty list only when they told no such thing.
-  what: one short sentence about what they did, where, and what came of it.
-  result: "did not work out" when they deleted or stopped it, got nothing or too little for it, or it went wrong, also when they learned from it. "went well" when they earned, saved or protected something with it. "still goes on" when they do it today.
-  What they have not sent, started or finished yet does not belong here.
-Write the profile in ${languageName} and in the ${languageName} alphabet.
-This person reads the profile. In summary, experience, known, gaps, tried and goal, speak to them as "you", not with their name and never as he, she or they. Where the language marks gender, use the forms that they use about themselves.`,
+- interests: up to 5 subjects they like, each in 1 to 5 words.
+- skill_focus: the one skill they still have to learn for what they want to reach, in 2 to 8 words.
+Write the texts in ${languageName} and in the ${languageName} alphabet.`,
     },
   ];
 }
@@ -290,21 +273,6 @@ Field rules:
 - trend_phrase: a web search for what is being discussed in their niche now, 3 to 7 words. In English.`,
     },
   ];
-}
-
-// Puts the parts together, and drops what the labels rule out.
-export function toProfile(raw: RawProfile, { facts, phrases }: Facts): Profile {
-  const { main_activity, projects, tried, ...rest } = raw;
-  const own = projects
-    .filter((p) => p.whose === "their own")
-    .map(({ name, for_whom, experience }) => ({ name, for_whom, experience }));
-  return {
-    ...rest,
-    facts,
-    phrases,
-    projects: own.length > 0 ? own.slice(0, 4) : [main_activity],
-    tried: tried.filter((t) => t.result === "did not work out").map((t) => t.what),
-  };
 }
 
 // What the person corrected counts more than what the app wrote.

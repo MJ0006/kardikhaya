@@ -1,0 +1,144 @@
+import { factsFrom } from "./facts";
+import type { Answer } from "./interview";
+import {
+  profileMessages,
+  profileSchema,
+  type Facts,
+  type Profile,
+  type Project,
+  type RawProfile,
+} from "./prompts/profile";
+import { askJson, judge } from "./sarvam";
+
+const QUESTIONS = {
+  about:
+    "Does it say who they are, what they do for a living or most of the day, or the best thing they have done?",
+  known: "Does it show something that they can do well?",
+  gaps: "Does it name something that they cannot do yet, do not understand, find hard to do, or do not dare to do?",
+  goal: "Does it say what they want to do, learn or reach from now on, or whom they want to help?",
+  tried:
+    "Does it tell how something that they did went wrong, brought them too little, or was stopped or deleted? What they changed afterwards does not count.",
+};
+type List = keyof typeof QUESTIONS;
+const LISTS = Object.keys(QUESTIONS) as List[];
+
+// How sure Prism is, from 0 to 1, that a fact belongs into each list, and the number of its project.
+export type Sorted = Record<List, number> & { project: number | null };
+
+// The facts go into the lists as they are. A model that wrote them again changed them, and one that picked them by number took wrong ones.
+async function sortFacts(
+  userId: string | null,
+  facts: string[],
+  projects: { name: string; for_whom: string }[],
+): Promise<Sorted[]> {
+  const works = {
+    ...Object.fromEntries(projects.map((p, i) => [`${i}`, `${p.name}, for ${p.for_whom}`])),
+    none: "None of these.",
+  };
+  const answers = await judge(
+    userId,
+    { facts_about_one_person: facts },
+    Object.fromEntries(
+      facts.flatMap((fact, i) => {
+        const about = `"${fact}" Here "you" is this person.`;
+        return [
+          ...LISTS.map((list) => [
+            `${list}_${i}`,
+            { type: "noul", instructions: `${about} ${QUESTIONS[list]}` },
+          ]),
+          [
+            `project_${i}`,
+            { type: "choice", instructions: `${about} Which work does it tell about?`, criteria: works },
+          ],
+        ];
+      }),
+    ),
+  );
+  return facts.map((_, i) => {
+    const sure = (list: List) => {
+      const answer = answers[`${list}_${i}`];
+      return answer?.type === "noul" ? answer.noul : 0;
+    };
+    const work = answers[`project_${i}`];
+    return {
+      about: sure("about"),
+      known: sure("known"),
+      gaps: sure("gaps"),
+      goal: sure("goal"),
+      tried: sure("tried"),
+      project: work?.type === "choice" && work.choice !== "none" ? Number(work.choice) : null,
+    };
+  });
+}
+
+// What they only use belongs to somebody else. Whoever has nothing of their own gets their main activity.
+export function worksOf(raw: RawProfile): RawProfile["projects"] {
+  return raw.projects.some((p) => p.whose === "their own")
+    ? raw.projects
+    : [{ ...raw.main_activity, whose: "their own" }, ...raw.projects];
+}
+
+export function toProfile(
+  raw: RawProfile,
+  { facts, phrases }: Facts,
+  sorted: Sorted[],
+): Profile {
+  const all = facts.map((fact, i) => ({ fact, i, ...sorted[i] }));
+  const best = (list: List, limit: number, most: number) =>
+    all
+      .filter((f) => f[list] >= limit)
+      .sort((a, b) => b[list] - a[list])
+      .slice(0, most);
+  // "You are a retired teacher" sounds a little like a difficulty, but more like an introduction.
+  const home = (list: "known" | "gaps" | "goal", most: number) =>
+    best(list, 0.75, all.length)
+      .filter((f) => f[list] >= Math.max(f.about, f.known, f.gaps, f.goal))
+      .slice(0, most)
+      .map((f) => f.fact);
+  const gaps = home("gaps", 5);
+  const goal = home("goal", 3);
+  const about = best("about", 0.75, 4).sort((a, b) => a.i - b.i);
+  const projects = worksOf(raw)
+    .map(({ name, for_whom, whose }, i) => ({
+      whose,
+      name,
+      for_whom,
+      experience: all.filter((f) => f.project === i).map((f) => f.fact).join(" "),
+    }))
+    .filter((p) => p.whose === "their own")
+    .map(({ name, for_whom, experience }): Project => ({ name, for_whom, experience }));
+  const told = projects.filter(
+    (p, i) => p.experience && projects.findIndex((q) => q.name === p.name) === i,
+  );
+  return {
+    facts,
+    first_name: raw.first_name,
+    summary: [...new Set([...about.map((f) => f.fact), ...goal.slice(0, 2)])].join(" "),
+    projects: (told.length > 0 ? told : projects).slice(0, 4),
+    known: home("known", 6),
+    // The ideas need at least one.
+    gaps: gaps.length > 0 ? gaps : best("gaps", 0, 1).map((f) => f.fact),
+    tried: best("tried", 0.85, 5).map((f) => f.fact),
+    interests: raw.interests,
+    goal: goal.join(" "),
+    skill_focus: raw.skill_focus,
+    brand: raw.brand,
+    phrases,
+  };
+}
+
+// Everything they told, what it is about, and where each fact belongs.
+export async function makeProfile(
+  userId: string | null,
+  languageName: string,
+  answers: Answer[],
+): Promise<Profile> {
+  const told = await factsFrom(userId, languageName, answers);
+  const raw = await askJson<RawProfile>(
+    userId,
+    "profile",
+    profileSchema,
+    profileMessages(languageName, answers[0], told.facts),
+  );
+  return toProfile(raw, told, await sortFacts(userId, told.facts, worksOf(raw)));
+}
