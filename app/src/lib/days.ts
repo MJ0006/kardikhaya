@@ -11,17 +11,6 @@ export function verdict([no, partly, yes]: [number, number, number]): Applied {
   return yes >= partly ? "yes" : "partly";
 }
 
-// Only the third paragraph, the example to copy, may have gaps to fill in, such as [number].
-export function dropGaps(paragraphs: string[]): string[] {
-  return paragraphs.map((text, i) => {
-    if (i === 2 || !text.includes("[")) return text;
-    const whole = text
-      .split(/(?<=[.!?।])\s+/)
-      .filter((sentence) => !sentence.includes("["));
-    return whole.join(" ");
-  });
-}
-
 export function ideaList<T extends { title: string }>(
   days: {
     day_number: number;

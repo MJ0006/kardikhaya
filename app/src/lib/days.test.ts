@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { dropGaps, ideaList, isAccepted, verdict } from "./days";
+import { ideaList, isAccepted, verdict } from "./days";
+import { threeBest } from "./pick";
+import { withProject, type Idea } from "./prompts/ideas";
+import { lessonSchema } from "./prompts/lesson";
+import { withEdits, type Profile } from "./prompts/profile";
 
 describe("isAccepted", () => {
   it("returns false with no feedback", () => {
@@ -32,24 +36,11 @@ describe("verdict", () => {
   });
 });
 
-describe("dropGaps", () => {
-  it("keeps the gaps in paragraph 3 and drops sentences with a gap elsewhere", () => {
-    const example = "The blouse costs [number] rupees.";
-    expect(
-      dropGaps([
-        "No gap here.",
-        "Add 1.5 hours. Write [what you found] down. Then stop.",
-        example,
-        "आज card बनाएं। यह काम [number] मिनट में हो जाएगा।",
-        "Do it today.",
-      ]),
-    ).toEqual([
-      "No gap here.",
-      "Add 1.5 hours. Then stop.",
-      example,
-      "आज card बनाएं।",
-      "Do it today.",
-    ]);
+describe("the lesson", () => {
+  it("cannot have gaps such as [number]", () => {
+    const pattern = new RegExp(lessonSchema.properties.paragraphs.items.pattern);
+    expect(pattern.test("The blouse costs [number] rupees.")).toBe(false);
+    expect(pattern.test("यह plain blouse ₹350 का है। Write it down.")).toBe(true);
   });
 });
 
@@ -77,5 +68,38 @@ describe("ideaList", () => {
       { title: "Delta" },
       { title: "Epsilon" },
     ]);
+  });
+});
+
+describe("withProject", () => {
+  const blog = { name: "Blog", for_whom: "freelancers", experience: "2 reviews." };
+  const shop = { name: "Shop", for_whom: "brides", experience: "40 blouses." };
+
+  it("copies the project that the idea names", () => {
+    const idea = { project: "Shop, for brides" } as Idea;
+    expect(withProject(idea, [blog, shop]).about).toEqual(shop);
+  });
+
+  it("takes the first project when the name is unknown", () => {
+    const idea = { project: "Old name, for nobody" } as Idea;
+    expect(withProject(idea, [blog, shop]).about).toEqual(blog);
+  });
+});
+
+describe("withEdits", () => {
+  it("lets the person's own words win, and keeps the rest", () => {
+    const profile = { goal: "Sell more", skill_focus: "Tailoring" } as Profile;
+    expect(
+      withEdits(profile, { skill_edit: null, goal_edit: "Teach 10 women" }),
+    ).toEqual({ goal: "Teach 10 women", skill_focus: "Tailoring" });
+  });
+});
+
+describe("threeBest", () => {
+  it("puts tasks behind skills, and what failed or was already learned last, without changing the order otherwise", () => {
+    const ideas = ["task", "failed", "learned", "first", "second", "third"];
+    const scores = [0, 0, 0.5, 1.8, 0, 2, 0, 1.9, 2, 0, 0, 1.5, 0.2, 1, 1.2, 0, 0, 2];
+    expect(threeBest(ideas, scores)).toEqual(["first", "second", "third"]);
+    expect(threeBest(ideas.slice(0, 4), scores)).toEqual(["first", "task", "failed"]);
   });
 });

@@ -1,0 +1,106 @@
+import { pagesFor, pickIdeas, type Page } from "./pick";
+import {
+  ideasMessages,
+  ideasSchema,
+  ownTopicMessages,
+  withProject,
+  type Idea,
+  type Topic,
+} from "./prompts/ideas";
+import { lessonMessages, lessonSchema, type Lesson } from "./prompts/lesson";
+import type { BrandMap, Profile } from "./prompts/profile";
+import { askJson, decide } from "./sarvam";
+import { search } from "./treg";
+
+// Three ideas, the best first.
+export async function makeIdeas(
+  userId: string | null,
+  languageName: string,
+  profile: Profile,
+  map: BrandMap,
+  pastTopics: string[],
+  lastFeedback: string | null,
+): Promise<Topic[]> {
+  const found = await search(userId, map.trend_phrase);
+  const { ideas } = await askJson<{ ideas: Idea[] }>(
+    userId,
+    "ideas",
+    ideasSchema(map.pillars.map((p) => p.name), profile.gaps, profile.projects, 5),
+    ideasMessages(
+      languageName,
+      profile,
+      map,
+      pastTopics,
+      lastFeedback,
+      found.map((page) => page.title),
+    ),
+  );
+  const picked = await pickIdeas(userId, ideas, profile.tried, pastTopics);
+  return picked.map((idea) => withProject(idea, profile.projects));
+}
+
+// For topics that do not belong to the brand map.
+export const OTHER_PILLAR = "";
+
+// A topic out of the person's own words. The title stays as they wrote it.
+export async function makeOwnTopic(
+  userId: string | null,
+  languageName: string,
+  profile: Profile,
+  map: BrandMap,
+  wish: string,
+): Promise<Topic> {
+  const pillars = map.pillars.map((p) => p.name);
+  // Asked first, because the text model always finds a link to the profile, and then teaches the wrong thing.
+  const { score } = await decide(
+    userId,
+    { wants_to_learn: wish, goal: profile.goal, main_topics: pillars, projects: profile.projects },
+    "Does what this person wants to learn have to do with their goal, main topics or projects?",
+    ["No, it is about another part of life.", "A little.", "Yes."],
+  );
+  const fits = score >= 1;
+  const { ideas } = await askJson<{ ideas: Idea[] }>(
+    userId,
+    "own_topic",
+    ideasSchema(pillars, profile.gaps, profile.projects, 1),
+    ownTopicMessages(languageName, fits ? profile : null, fits ? map : null, wish),
+  );
+  const topic = { ...withProject(ideas[0], profile.projects), title: wish };
+  if (fits) return topic;
+  return {
+    ...topic,
+    pillar: OTHER_PILLAR,
+    why_you: "",
+    about: { name: wish, for_whom: profile.first_name || "you", experience: "" },
+  };
+}
+
+// Without links the lesson is still a lesson, so a failed search never stops it.
+export async function makeLesson(
+  userId: string | null,
+  languageName: string,
+  topic: Topic,
+  profile: Profile,
+  lastFeedback: string | null,
+): Promise<{ lesson: Lesson; resources: Page[] }> {
+  const { score } = await decide(
+    userId,
+    { title: topic.title, learn: topic.learn, line_of_work: topic.trade },
+    "Does this lesson deal with crypto, coins, airdrops, test nets, shares, funds or any other investment?",
+    ["No.", "Partly.", "Yes."],
+  );
+  const aboutInvesting = score >= 1;
+  const [resources, lesson] = await Promise.all([
+    pagesFor(userId, topic).catch((error) => {
+      console.error(error);
+      return [];
+    }),
+    askJson<Lesson>(
+      userId,
+      "lesson",
+      lessonSchema,
+      lessonMessages(languageName, topic, profile, lastFeedback, aboutInvesting),
+    ),
+  ]);
+  return { resources, lesson: { ...lesson, about_investing: aboutInvesting } };
+}

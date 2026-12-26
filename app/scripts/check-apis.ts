@@ -215,7 +215,7 @@ async function main() {
     const results = await runCheck(
       "search",
       async () => {
-        const items = await search("beginner dosa batter tips");
+        const items = await search(null, "beginner dosa batter tips");
         if (items.length === 0) {
           throw new Error("0 links returned");
         }
@@ -232,7 +232,7 @@ async function main() {
     await runCheck(
       "readPage",
       async () => {
-        const text = await readPage(results[0].url);
+        const text = await readPage(null, results[0].url);
         if (text === null) {
           throw new Error("returned null");
         }

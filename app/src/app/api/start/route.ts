@@ -48,6 +48,14 @@ export async function POST(request: Request) {
         .is("answer", null)
         .eq("skipped", false);
       if (waitingError) throw waitingError;
+
+      // So are ideas that nobody has chosen from yet. A lesson stays: they may be working on its task.
+      const { error: ideasError } = await admin
+        .from("days")
+        .delete()
+        .eq("user_id", userId)
+        .is("topic", null);
+      if (ideasError) throw ideasError;
     }
 
     return { ok: true };

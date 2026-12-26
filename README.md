@@ -9,9 +9,8 @@ to learn and one task to apply it, checks the work you did, and helps you share 
 
 > **Status, 26 December 2026:** day 2 of 5 at the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), track "Learn a New Skill".
 >
-> - **Online:** the start page, Google sign-in, 11 languages to choose from, free credits, the whole interview (questions read aloud, answers by voice or by typing), and your profile with a brand map.
-> - **Works in our tests, not in the app yet:** ideas and lessons.
-> - **Next:** new ideas every day, with one lesson and one task.
+> - **Online:** the start page, Google sign-in, 11 languages to choose from, free credits, the whole interview (questions read aloud, answers by voice or by typing), your profile with a brand map, and new ideas every day: choose one or type your own topic, and get a short lesson with one task and real links.
+> - **Next:** hand in your work and get feedback on it.
 
 ## Why
 
@@ -33,7 +32,7 @@ The next topic builds on the feedback from the last one.
 
 | Product | Job | State |
 |---|---|---|
-| Sarvam 105B | interview questions, brand map, ideas, lessons, feedback, posts | interview questions and brand map online, ideas and lessons work in our tests |
+| Sarvam 105B | interview questions, brand map, ideas, lessons, feedback, posts | interview questions, brand map, ideas and lessons online |
 | Dictate | spoken answers into clean text | online |
 | Sarvam Prism | how deep an answer goes, and whether the task was really applied | first part online |
 | Bulbul | reads questions and lessons aloud | questions online |

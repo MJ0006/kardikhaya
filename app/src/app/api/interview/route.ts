@@ -282,7 +282,7 @@ export async function POST(request: Request) {
         const res = await askJson<DepthQuestionResult>(
           userId,
           "follow_up",
-          depthQuestionSchema,
+          depthQuestionSchema(lang.name),
           followUpMessages(lang.name, followed, step.index, rows),
         );
         const { error: insertError } = await admin.from("answers").upsert(
@@ -303,7 +303,7 @@ export async function POST(request: Request) {
         const res = await askJson<TopicsResult>(
           userId,
           "topics",
-          topicsSchema,
+          topicsSchema(lang.name),
           topicsMessages(lang.name, basics),
         );
         const { data: updated, error: updateError } = await admin
@@ -322,7 +322,7 @@ export async function POST(request: Request) {
         const res = await askJson<DepthQuestionResult>(
           userId,
           "depth_question",
-          depthQuestionSchema,
+          depthQuestionSchema(lang.name),
           depthQuestionMessages(
             lang.name,
             step.topic ?? "",
@@ -347,7 +347,7 @@ export async function POST(request: Request) {
         const res = await askJson<WeakPointsResult>(
           userId,
           "weak_points",
-          weakPointsSchema,
+          weakPointsSchema(lang.name),
           weakPointsMessages(lang.name, rows),
         );
         const weakRows = res.questions.map((question, i) => ({

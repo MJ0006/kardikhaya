@@ -2,19 +2,26 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { dropGaps } from "../src/lib/days";
+import { factsFrom } from "../src/lib/facts";
 import { fixedQuestions, next, type Answer } from "../src/lib/interview";
 import { languages, type LanguageCode } from "../src/lib/languages";
 import { pagesFor, pickIdeas } from "../src/lib/pick";
-import { ideasMessages, ideasSchema, type Idea } from "../src/lib/prompts/ideas";
+import {
+  ideasMessages,
+  ideasSchema,
+  withProject,
+  type Idea,
+} from "../src/lib/prompts/ideas";
 import { lessonMessages, lessonSchema, type Lesson } from "../src/lib/prompts/lesson";
 import {
   mapMessages,
   mapSchema,
   profileMessages,
   profileSchema,
+  toProfile,
   type BrandMap,
   type Profile,
+  type RawProfile,
 } from "../src/lib/prompts/profile";
 import {
   depthCriteria,
@@ -212,7 +219,7 @@ async function main() {
     const res = await askJson<TopicsResult>(
       null,
       "topics",
-      topicsSchema,
+      topicsSchema(languageName),
       topicsMessages(languageName, basics),
     );
     data.topics = res.topics;
@@ -235,7 +242,7 @@ async function main() {
       const res = await askJson<DepthQuestionResult>(
         null,
         "follow_up",
-        depthQuestionSchema,
+        depthQuestionSchema(languageName),
         followUpMessages(languageName, last, step.index, data.answers),
       );
       data.answers.push({
@@ -282,7 +289,7 @@ async function main() {
       const res = await askJson<DepthQuestionResult>(
         null,
         "depth_question",
-        depthQuestionSchema,
+        depthQuestionSchema(languageName),
         depthQuestionMessages(
           languageName,
           step.topic ?? "",
@@ -310,7 +317,7 @@ async function main() {
     const res = await askJson<WeakPointsResult>(
       null,
       "weak_points",
-      weakPointsSchema,
+      weakPointsSchema(languageName),
       weakPointsMessages(languageName, data.answers),
     );
     data.weak_points = res.weak_points;
@@ -343,24 +350,29 @@ async function main() {
     return value;
   }
 
-  const profile = await timed("profile", () =>
-    askJson<Profile>(
+  const answered = data.answers.filter((a) => a.answer !== null);
+  const told = await timed("facts", () =>
+    factsFrom(null, languageName, answered),
+  );
+  const raw = await timed("profile", () =>
+    askJson<RawProfile>(
       null,
       "profile",
       profileSchema,
-      profileMessages(languageName, data.answers),
+      profileMessages(languageName, told.facts),
     ),
   );
+  const profile = toProfile(raw, told);
   const map = await timed("map", () =>
     askJson<BrandMap>(
       null,
       "map",
       mapSchema,
-      mapMessages(languageName, profile, data.answers),
+      mapMessages(languageName, profile),
     ),
   );
   const trendResults = await timed("search(trend)", () =>
-    search(map.trend_phrase),
+    search(null, map.trend_phrase),
   );
   const ideasRes = await timed("ideas", () =>
     askJson<{ ideas: Idea[] }>(
@@ -370,6 +382,7 @@ async function main() {
         map.pillars.map((p) => p.name),
         profile.gaps,
         profile.projects,
+        5,
       ),
       ideasMessages(
         languageName,
@@ -382,7 +395,7 @@ async function main() {
     ),
   );
   const ideas = await timed("pick ideas", () =>
-    pickIdeas(null, ideasRes.ideas, profile.tried),
+    pickIdeas(null, ideasRes.ideas, profile.tried, []),
   );
   const firstIdea = ideas[0];
   const pages = await timed("pages", () => pagesFor(null, firstIdea));
@@ -393,14 +406,14 @@ async function main() {
       lessonSchema,
       lessonMessages(
         languageName,
-        firstIdea,
+        withProject(firstIdea, profile.projects),
         profile,
         null,
+        false,
       ),
     ),
   );
 
-  lesson.paragraphs = dropGaps(lesson.paragraphs);
 
   await mkdir(mineDir, { recursive: true });
   const outPath = path.join(mineDir, `out-${name}.md`);

@@ -1,3 +1,8 @@
+import { LimitError, spend, spendMore } from "./spend";
+
+// A search costs about 0.0009 dollars.
+const WEB_RUPEES = 0.1;
+const RUPEES_PER_DOLLAR = 90;
 const SEARCH_TIMEOUT_MS = 6_000;
 const READ_PAGE_TIMEOUT_MS = 30_000;
 
@@ -13,6 +18,7 @@ function isHttpUrl(value: unknown): value is string {
 }
 
 async function postTreg(
+  userId: string | null,
   endpoint: string,
   body: Record<string, unknown>,
   timeoutMs: number,
@@ -20,6 +26,7 @@ async function postTreg(
   const token = process.env.TREG_TOKEN;
   if (!token) return null;
 
+  if (userId !== null) await spend(userId, "web", WEB_RUPEES);
   const res = await fetch(endpoint, {
     method: "POST",
     headers: {
@@ -30,6 +37,10 @@ async function postTreg(
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(timeoutMs),
   });
+  if (userId !== null) {
+    const dollars = Number(res.headers.get("x-treg-cost-micro")) / 1_000_000;
+    await spendMore(userId, "web", dollars * RUPEES_PER_DOLLAR - WEB_RUPEES);
+  }
   if (!res.ok) return null;
 
   const data: unknown = await res.json();
@@ -40,12 +51,14 @@ async function postTreg(
 }
 
 export async function search(
+  userId: string | null,
   q: string,
 ): Promise<{ title: string; url: string }[]> {
   try {
     // A search takes 1 to 3 seconds but sometimes hangs, so a second try beats a longer wait.
     const ask = () =>
       postTreg(
+        userId,
         "https://treg.to/call/treg.web.search",
         { q, limit: 5 },
         SEARCH_TIMEOUT_MS,
@@ -61,18 +74,24 @@ export async function search(
       const url = isHttpUrl(r.url) ? r.url : isHttpUrl(r.link) ? r.link : null;
       if (!url) continue;
       const title = nonEmptyString(r.title) ?? nonEmptyString(r.name) ?? "";
-      items.push({ title, url });
+      // Video titles come glued to the channel and the date: "Price your artYouTube · AnnaJun 1, 2025".
+      items.push({ title: title.split("YouTube · ")[0].trim(), url });
       if (items.length >= 5) break;
     }
     return items;
-  } catch {
+  } catch (error) {
+    if (error instanceof LimitError) throw error;
     return [];
   }
 }
 
-export async function readPage(url: string): Promise<string | null> {
+export async function readPage(
+  userId: string | null,
+  url: string,
+): Promise<string | null> {
   try {
     const output = await postTreg(
+      userId,
       "https://treg.to/call/treg.web.extract",
       {
         url,
@@ -93,7 +112,8 @@ export async function readPage(url: string): Promise<string | null> {
       if (text) return text;
     }
     return null;
-  } catch {
+  } catch (error) {
+    if (error instanceof LimitError) throw error;
     return null;
   }
 }

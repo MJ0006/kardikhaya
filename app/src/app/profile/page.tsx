@@ -3,8 +3,11 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BuildProfile } from "@/components/BuildProfile";
 import { EditProfile } from "@/components/EditProfile";
+import { StartDay } from "@/components/StartDay";
+import { ideaList, isAccepted, type Applied } from "@/lib/days";
 import { basicsDone, next, type Answer } from "@/lib/interview";
 import type { LanguageCode } from "@/lib/languages";
+import type { Topic } from "@/lib/prompts/ideas";
 import type { BrandMap, Profile } from "@/lib/prompts/profile";
 import { roundNames } from "@/lib/rounds";
 import { createClient, getUserId } from "@/lib/supabase/server";
@@ -70,6 +73,23 @@ async function ProfileSession() {
     redirect("/interview");
   }
 
+  const { data: dayRows, error: daysError } = await supabase
+    .from("days")
+    .select("day_number, ideas, topic, feedback")
+    .eq("user_id", userId)
+    .order("day_number", { ascending: true });
+  if (daysError) throw daysError;
+
+  const days = (dayRows ?? []) as {
+    day_number: number;
+    ideas: Topic[] | null;
+    topic: { title: string } | null;
+    feedback: { applied: Applied } | null;
+  }[];
+  const lastDay = days.at(-1) ?? null;
+  const openDay = lastDay && !isAccepted(lastDay) ? lastDay : null;
+  const keptIdeas = ideaList(days.filter((d) => d.topic !== null));
+
   const language = row.language as LanguageCode;
   const topics = (row.topics ?? null) as string[] | null;
   const profile = (row.profile ?? null) as Profile | null;
@@ -101,6 +121,51 @@ async function ProfileSession() {
             {profile ? en.profileUpdating : en.profileMaking}
           </h1>
           <BuildProfile key={`${language}:${used}`} />
+        </section>
+      )}
+
+      {map !== null && !hasNew && (
+        <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
+          <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            {en.todayTitle}
+          </h2>
+          {openDay !== null ? (
+            <>
+              <p className="text-base leading-relaxed text-foreground">
+                {en.todayOpen}
+              </p>
+              <Link
+                href={`/day/${openDay.day_number}`}
+                className="inline-flex min-h-11 items-center justify-center self-start rounded-xl bg-accent px-5 py-2.5 text-base font-semibold text-accent-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                {en.openDay.replace("{n}", String(openDay.day_number))}
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="text-base leading-relaxed text-foreground">
+                {en.todayHint}
+              </p>
+              <StartDay />
+            </>
+          )}
+          {keptIdeas.length > 0 && (
+            <div className="flex flex-col gap-1.5 border-t border-border pt-4">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-muted">
+                {en.keptTitle}
+              </h3>
+              <ul className="list-disc space-y-1 pl-5 text-base leading-relaxed text-foreground">
+                {keptIdeas.map((idea, index) => (
+                  <li
+                    key={`${index}:${idea.title}`}
+                    className="wrap-break-word first-letter:uppercase"
+                  >
+                    {idea.title}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
       )}
 
@@ -255,6 +320,24 @@ async function ProfileSession() {
             items={profile.phrases}
             quoted
           />
+
+          {profile.facts && profile.facts.length > 0 && (
+            <details className="rounded-xl border border-border bg-background">
+              <summary className="min-h-11 cursor-pointer px-4 py-2.5 text-sm font-semibold leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                {en.profileFacts}
+              </summary>
+              <ul className="list-disc space-y-1 px-4 pb-4 pl-9 text-base leading-relaxed text-foreground">
+                {profile.facts.map((fact, index) => (
+                  <li
+                    key={`${index}:${fact}`}
+                    className="wrap-break-word first-letter:uppercase"
+                  >
+                    {fact}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </section>
       )}
 

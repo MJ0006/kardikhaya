@@ -55,14 +55,26 @@ async function Account({
     );
   }
 
-  const [left, { data: answers, error: answersError }] = await Promise.all([
+  const [
+    left,
+    { data: answers, error: answersError },
+    { data: lastDay, error: dayError },
+  ] = await Promise.all([
     creditsLeft(userId),
     supabase
       .from("answers")
       .select("round, answer, follows")
       .eq("user_id", userId),
+    supabase
+      .from("days")
+      .select("day_number")
+      .eq("user_id", userId)
+      .order("day_number", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
   if (answersError) throw answersError;
+  if (dayError) throw dayError;
 
   const ready = basicsDone(
     (answers ?? []) as Pick<Answer, "round" | "answer" | "follows">[],
@@ -73,12 +85,32 @@ async function Account({
       <Credits left={left} />
       <StartForm savedLanguage={profile.language as LanguageCode} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href={ready ? "/profile" : "/interview"}
-          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-base font-semibold text-accent-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {ready ? en.openProfile : en.homeNext}
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={
+              lastDay
+                ? `/day/${lastDay.day_number}`
+                : ready
+                  ? "/profile"
+                  : "/interview"
+            }
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-base font-semibold text-accent-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {lastDay
+              ? en.openDay.replace("{n}", String(lastDay.day_number))
+              : ready
+                ? en.openProfile
+                : en.homeNext}
+          </Link>
+          {lastDay && (
+            <Link
+              href="/profile"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-muted underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              {en.openProfile}
+            </Link>
+          )}
+        </div>
         <SignOutButton />
       </div>
     </div>

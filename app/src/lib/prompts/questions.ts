@@ -1,26 +1,26 @@
 import type { SarvamAI } from "sarvamai";
 import type { Answer } from "../interview";
-import { formatAnswers, system } from "./common";
+import { formatAnswers, system, textIn } from "./common";
 
 export type TopicsResult = {
   topics: string[];
   heard: string;
 };
 
-export const topicsSchema = {
+export const topicsSchema = (languageName: string) => ({
   type: "object",
   properties: {
     topics: {
       type: "array",
-      items: { type: "string" },
+      items: textIn(languageName),
       minItems: 1,
       maxItems: 3,
     },
-    heard: { type: "string" },
+    heard: textIn(languageName),
   },
   required: ["topics", "heard"],
   additionalProperties: false,
-};
+});
 
 export function topicsMessages(
   languageName: string,
@@ -35,7 +35,7 @@ ${formatAnswers(basics)}
 </answers>
 
 Pick 1 to 3 topics to work on with this person. Look first at what they struggle with and what they want to reach, and only then at the fields they list.
-Each topic is 3 to 7 words and names one concrete thing to get better at, in their own situation: "sourdough in a humid kitchen", not "baking"; "asking a fair price for my designs", not "pricing". The name of a whole field, such as "marketing" or "programming", is never a topic. Write the topics in ${languageName} too, the way this person talks.
+Each topic is 3 to 7 words and names one concrete thing to get better at, in their own situation: for a baker "sourdough in a humid kitchen", not "baking"; for a bus driver "calming angry passengers in the evening", not "communication". These two only show how narrow a topic is: take nothing from them. The name of a whole field, such as "marketing" or "programming", is never a topic. Write the topics in ${languageName} too, the way this person talks.
 The topics must not overlap: an answer about one must not also answer another. Two good topics are better than three that overlap.
 For heard, write one sentence telling them what you understood, with one concrete detail they gave.`,
     },
@@ -46,14 +46,14 @@ export type DepthQuestionResult = {
   question: string;
 };
 
-export const depthQuestionSchema = {
+export const depthQuestionSchema = (languageName: string) => ({
   type: "object",
   properties: {
-    question: { type: "string" },
+    question: textIn(languageName),
   },
   required: ["question"],
   additionalProperties: false,
-};
+});
 
 const LEVEL_GUIDE: Record<number, string> = {
   1: "Level 1: ask what they already do or know.",
@@ -84,7 +84,7 @@ ${earlierBlock}
 </earlier>
 
 ${LEVEL_GUIDE[level] ?? LEVEL_GUIDE[1]}
-Write one question of at most 30 words about exactly this topic: "${topic}". Someone who reads only your question must be able to guess the topic. If the topic is about selling, explaining or showing work, ask about the selling, explaining or showing, not about the work itself.
+Write one question in ${languageName}, of at most 30 words, about exactly this topic: "${topic}". Someone who reads only your question must be able to guess the topic. If the topic is about selling, explaining or showing work, ask about the selling, explaining or showing, not about the work itself.
 If they already answered a question on this topic, follow on from that answer. It must be easy to answer by talking. Ask what they did, not a quiz.
 Never assume that something happened which they did not say. If they have not done it yet, ask what they would do first, or what stops them.
 <earlier> also holds questions about other topics. Never ask again what is asked or answered there.`,
@@ -100,13 +100,13 @@ export type WeakPointsResult = {
   questions: string[];
 };
 
-export const weakPointsSchema = {
+export const weakPointsSchema = (languageName: string) => ({
   type: "object",
   properties: {
-    heard: { type: "string" },
+    heard: textIn(languageName),
     weak_points: {
       type: "array",
-      items: { type: "string" },
+      items: textIn(languageName),
       minItems: 1,
       maxItems: 3,
     },
@@ -118,14 +118,14 @@ export const weakPointsSchema = {
     },
     questions: {
       type: "array",
-      items: { type: "string" },
+      items: textIn(languageName),
       minItems: 1,
       maxItems: 3,
     },
   },
   required: ["heard", "weak_points", "tried", "questions"],
   additionalProperties: false,
-};
+});
 
 export function weakPointsMessages(
   languageName: string,
@@ -141,7 +141,7 @@ ${formatAnswers(answers)}
 
 Find 1 to 3 weak points from all their answers. A weak point is something they avoid, contradict, or say they cannot do, that stands between them and what they want. Something they never did and never wanted is not a weak point. Say each one kindly and concretely.
 For tried, write "yes" for a weak point only when they told you about one time they did it, otherwise "no".
-Write one question for each weak point, in the same order. weak_points, tried and questions have the same length.
+Write one question in ${languageName} for each weak point, in the same order. weak_points, tried and questions have the same length.
 - tried is "yes": ask about that one time: what they said or did, or what happened then.
 - tried is "no": they have never done it, so do not ask what happened or what they did. Ask what makes it hard to start, what they fear, or what they have seen others do.
 Use a detail they gave. At most 25 words, easy to answer from memory by talking. Start each question in a different way.
@@ -201,7 +201,7 @@ ${formatAnswers(answers.filter((a) => a.n !== last.n))}
 <question>${last.question}</question>
 <short_answer>${last.notes ?? last.answer}</short_answer>
 
-The person answered <question> in a few words. Ask one small question more, so that they tell what they would leave out.
+The person answered <question> in a few words. Ask one small question more, in ${languageName}, so that they tell what they would leave out.
 Ask about: ${about}.
 It must follow on from <short_answer>, not from anything in <known>. <known> is only there so that you never ask for the same thing twice.
 One sentence of at most 20 words with one question mark. Start with the question itself: do not repeat their answer first.

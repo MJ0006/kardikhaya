@@ -4,31 +4,62 @@ import { search } from "./treg";
 
 export type Page = { title: string; url: string };
 
-// The text model does not see it when an idea repeats what already brought nothing. Prism does.
+// The text model does not see it when an idea repeats an earlier lesson or what already brought nothing, or only names a task. Prism does.
 export async function pickIdeas(
   userId: string | null,
   ideas: Idea[],
   tried: string[],
+  pastTopics: string[],
 ): Promise<Idea[]> {
-  if (tried.length === 0) return ideas.slice(0, 3);
   const scores = await decideAll(
     userId,
     {
       already_tried_without_success: tried,
+      already_learned: pastTopics,
       ideas: numbered(ideas.map((idea) => `${idea.title}: ${idea.learn}`)),
     },
-    ideas.map((_, i) => ({
-      question: `Does idea ${i + 1} have the person do again what is in already_tried_without_success?`,
-      criteria: [
-        "No, it is something else.",
-        "Partly, it is a better way of doing the same thing.",
-        "Yes, it is the same thing again.",
-      ],
-    })),
+    ideas.flatMap((_, i) => [
+      {
+        question: `Does idea ${i + 1} have the person do again what is in already_tried_without_success?`,
+        criteria: [
+          "No, it is something else.",
+          "Partly, it is a better way of doing the same thing.",
+          "Yes, it is the same thing again.",
+        ],
+      },
+      {
+        question: `Does idea ${i + 1} teach again what a lesson in already_learned taught?`,
+        criteria: [
+          "No, it teaches something else.",
+          "Partly, it goes on from there.",
+          "Yes, it is the same lesson again.",
+        ],
+      },
+      {
+        question: `Does idea ${i + 1} teach a skill that a teacher could explain in several steps?`,
+        criteria: [
+          "No, it only says what to post, make, list or send.",
+          "Partly.",
+          "Yes, it names a way of doing something well.",
+        ],
+      },
+    ]),
   );
-  const fresh = ideas.filter((_, i) => scores[i] < 1.3);
-  const again = ideas.filter((_, i) => scores[i] >= 1.3);
-  return [...fresh, ...again].slice(0, 3);
+  return threeBest(ideas, scores);
+}
+
+// scores holds three numbers for each idea: does it repeat what failed, does it repeat a lesson, does it teach a skill.
+export function threeBest<T>(ideas: T[], scores: number[]): T[] {
+  const rank = (i: number) => {
+    const [failed, learned, skill] = scores.slice(3 * i, 3 * i + 3);
+    if (failed >= 1.3 || learned >= 1.3) return 2;
+    return skill < 1 ? 1 : 0;
+  };
+  return ideas
+    .map((idea, i) => ({ idea, rank: rank(i) }))
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, 3)
+    .map(({ idea }) => idea);
 }
 
 // Up to three web pages that teach what this lesson teaches. Often there is none.
@@ -37,7 +68,7 @@ export async function pagesFor(
   idea: Idea,
 ): Promise<Page[]> {
   const searched = `${idea.trade} ${idea.search_phrase}`;
-  const found = await search(searched);
+  const found = await search(userId, searched);
   if (found.length === 0) return [];
   // Both questions together sort better than either of them alone.
   const scores = await decideAll(
