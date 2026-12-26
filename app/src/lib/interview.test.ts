@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { fixedQuestions, next, type Answer, type Round } from "./interview";
+import {
+  fixedQuestions,
+  next,
+  openQuestion,
+  type Answer,
+  type Round,
+} from "./interview";
 import { languages } from "./languages";
 
 function row(
@@ -170,5 +176,32 @@ describe("next", () => {
       };
       expect(next(person.answers, person.topics)).toBeNull();
     }
+  });
+});
+
+describe("openQuestion", () => {
+  it("returns question 1 in Hindi for a new user with hi-IN", () => {
+    expect(openQuestion([], "hi-IN")).toEqual({
+      n: 1,
+      round: "basics",
+      topic: null,
+      level: null,
+      question: fixedQuestions.basics["hi-IN"][0],
+    });
+  });
+
+  it("returns n 3 after two answers", () => {
+    const answers = [row(1, "basics"), row(2, "basics")];
+    expect(openQuestion(answers, "en-IN")).toEqual({
+      n: 3,
+      round: "basics",
+      topic: null,
+      level: null,
+      question: fixedQuestions.basics["en-IN"][2],
+    });
+  });
+
+  it("returns null after four answers", () => {
+    expect(openQuestion(fourBasics(), "en-IN")).toBeNull();
   });
 });

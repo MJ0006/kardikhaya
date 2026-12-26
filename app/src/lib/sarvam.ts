@@ -183,15 +183,16 @@ export async function readDocument(
   return lines.join("\n");
 }
 
+// People mix languages, so Dictate finds the language of each piece itself.
 export async function transcribe(
   userId: string | null,
   file: SarvamAI.DictateRequest["file"],
-  dictateCode: SarvamAI.DictateLanguageCode,
+  seconds: number,
 ): Promise<string> {
-  if (userId !== null) await spend(userId, "transcribe", 0.25);
+  if (userId !== null) await spend(userId, "transcribe", seconds * 0.01);
   const res = await getClient().dictate.transcribe({
     file,
-    language_code: dictateCode,
+    language_code: "auto",
     mode: "codemix",
   });
   return res.text;

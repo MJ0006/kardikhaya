@@ -1,11 +1,12 @@
 import { HttpError, handle } from "@/lib/http";
-import { languages } from "@/lib/languages";
 import { transcribe } from "@/lib/sarvam";
 import { createClient } from "@/lib/supabase/server";
 
 export const maxDuration = 300;
 
 const MAX_BYTES = 2 * 1024 * 1024;
+// VoiceInput records 64,000 bits a second.
+const BYTES_PER_SECOND = 8_000;
 
 export async function POST(request: Request) {
   return handle(async (userId) => {
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
     const supabase = await createClient();
     const { data: profile, error } = await supabase
       .from("profiles")
-      .select("language")
+      .select("user_id")
       .eq("user_id", userId)
       .maybeSingle();
     if (error) throw error;
@@ -32,12 +33,11 @@ export async function POST(request: Request) {
       throw new HttpError(409);
     }
 
-    const lang = languages.find((l) => l.code === profile.language);
-    if (!lang) {
-      throw new Error(`Unknown language code: ${profile.language}`);
-    }
-
-    const text = await transcribe(userId, file, lang.dictate);
+    const text = await transcribe(
+      userId,
+      file,
+      Math.ceil(file.size / BYTES_PER_SECOND),
+    );
     return { text };
   });
 }

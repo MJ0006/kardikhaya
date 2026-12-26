@@ -21,6 +21,14 @@ export type NextQuestion = {
   index: number;
 };
 
+export type Question = {
+  n: number;
+  round: Round;
+  topic: string | null;
+  level: number | null;
+  question: string;
+};
+
 export const fixedQuestions: Record<
   "basics" | "open" | "direction",
   Record<LanguageCode, string[]>
@@ -245,4 +253,22 @@ export function next(
   }
 
   return null;
+}
+
+export function openQuestion(
+  answers: Answer[],
+  language: LanguageCode,
+): Question | null {
+  const step = next(answers, []);
+  if (!step || "n" in step || step.round !== "basics") return null;
+  const maxN = answers.reduce((max, a) => (a.n > max ? a.n : max), 0);
+  const question = fixedQuestions.basics[language][step.index];
+  if (question === undefined) return null;
+  return {
+    n: maxN + 1,
+    round: step.round,
+    topic: step.topic,
+    level: step.level,
+    question,
+  };
 }

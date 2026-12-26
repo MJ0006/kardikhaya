@@ -95,6 +95,8 @@ Never assume that something happened which they did not say. If they have not do
 export type WeakPointsResult = {
   heard: string;
   weak_points: string[];
+  // Only makes the model check first whether the person has done it at all.
+  tried: ("yes" | "no")[];
   questions: string[];
 };
 
@@ -108,6 +110,12 @@ export const weakPointsSchema = {
       minItems: 1,
       maxItems: 3,
     },
+    tried: {
+      type: "array",
+      items: { type: "string", enum: ["yes", "no"] },
+      minItems: 1,
+      maxItems: 3,
+    },
     questions: {
       type: "array",
       items: { type: "string" },
@@ -115,7 +123,7 @@ export const weakPointsSchema = {
       maxItems: 3,
     },
   },
-  required: ["heard", "weak_points", "questions"],
+  required: ["heard", "weak_points", "tried", "questions"],
   additionalProperties: false,
 };
 
@@ -132,7 +140,12 @@ ${formatAnswers(answers)}
 </answers>
 
 Find 1 to 3 weak points from all their answers. A weak point is something they avoid, contradict, or say they cannot do, that stands between them and what they want. Say each one kindly and concretely.
-Write one question for each weak point, in the same order, so weak_points and questions have the same length.
+For tried, write "yes" for a weak point only when they told you about one time they did it, otherwise "no".
+Write one question for each weak point, in the same order. weak_points, tried and questions have the same length.
+- tried is "yes": ask about that one time: what they said or did, or what happened then.
+- tried is "no": they have never done it, so do not ask what happened or what they did. Ask what makes it hard to start, what they fear, or what they have seen others do.
+Use a detail they gave. At most 25 words, easy to answer from memory by talking. Start each question in a different way.
+Never ask them for a solution, an idea, a plan or a text: they do not have it yet, and teaching it is your job later. Never ask again what they already answered.
 For heard, write one short sentence telling them what you understood.`,
     },
   ];

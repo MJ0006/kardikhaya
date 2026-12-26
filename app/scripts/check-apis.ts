@@ -117,7 +117,7 @@ async function main() {
     await Promise.all([
       runCheck(
         "transcribe",
-        () => transcribe(null, refFile, "en-IN"),
+        () => transcribe(null, refFile, 5),
         (text) => text,
       ),
       runCheck(
