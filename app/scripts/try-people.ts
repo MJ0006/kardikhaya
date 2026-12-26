@@ -5,14 +5,15 @@ import { fileURLToPath } from "node:url";
 import { factsFrom } from "../src/lib/facts";
 import { fixedQuestions, next, type Answer } from "../src/lib/interview";
 import { languages, type LanguageCode } from "../src/lib/languages";
-import { pagesFor, pickIdeas } from "../src/lib/pick";
+import { makeLesson } from "../src/lib/make-day";
+import { pickIdeas } from "../src/lib/pick";
 import {
   ideasMessages,
   ideasSchema,
   withProject,
   type Idea,
 } from "../src/lib/prompts/ideas";
-import { lessonMessages, lessonSchema, type Lesson } from "../src/lib/prompts/lesson";
+import type { Lesson } from "../src/lib/prompts/lesson";
 import {
   mapMessages,
   mapSchema,
@@ -398,22 +399,9 @@ async function main() {
     pickIdeas(null, ideasRes.ideas, profile.tried, []),
   );
   const firstIdea = ideas[0];
-  const pages = await timed("pages", () => pagesFor(null, firstIdea));
-  const lesson = await timed("lesson", () =>
-    askJson<Lesson>(
-      null,
-      "lesson",
-      lessonSchema,
-      lessonMessages(
-        languageName,
-        withProject(firstIdea, profile.projects),
-        profile,
-        null,
-        false,
-      ),
-    ),
+  const { lesson, resources: pages } = await timed("lesson", () =>
+    makeLesson(null, languageName, withProject(firstIdea, profile.projects), profile, null),
   );
-
 
   await mkdir(mineDir, { recursive: true });
   const outPath = path.join(mineDir, `out-${name}.md`);

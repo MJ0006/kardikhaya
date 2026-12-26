@@ -17,35 +17,53 @@ export type Lesson = {
   record: { how: RecordHow; what: string }[];
   // Set by our own code, not by the model: the page then shows a fixed warning.
   about_investing?: boolean;
+  // The same for amounts, because the model cannot be told to mark the ones it made up without repeating that to the reader.
+  about_price?: boolean;
   // Also set by our own code, so that a lesson can be written again after a change of language.
   language?: LanguageCode;
 };
 
-export const lessonSchema = {
-  type: "object",
-  properties: {
-    paragraphs: {
-      type: "array",
-      // No gaps such as [number]. A length limit in here makes the model hang.
-      items: { type: "string", pattern: "^[^\\[\\]]+$" },
-      minItems: 5,
-      maxItems: 5,
-    },
-    steps: {
-      type: "array",
-      items: { type: "string" },
-      minItems: 3,
-      maxItems: 5,
-    },
-    task: { type: "string" },
+// What the model fills in. The five texts of the lesson have names, because a list of five with a number of words came back stretched.
+export type RawLesson = {
+  opening: string;
+  parts: string[];
+  why: string;
+  // Only in a lesson about a price.
+  made_of?: string;
+  sum?: string;
+  example: string;
+  mistake: string;
+  today: string;
+} & Pick<Lesson, "steps" | "task" | "minutes" | "done_when" | "submit_as" | "record">;
+
+const text = { type: "string" };
+// No gaps such as [number]. A length limit in here makes the model hang.
+const paragraph = { type: "string", pattern: "^[^\\[\\]]+$" };
+
+export function isAboutPrice(topic: Topic): boolean {
+  return /\b(pric|cost|charg|rates?\b|fees?\b)/i.test(topic.search_phrase);
+}
+
+export function lessonSchema(topic: Topic) {
+  const properties = {
+    opening: paragraph,
+    parts: { type: "array", items: paragraph, minItems: 2, maxItems: 4 },
+    why: paragraph,
+    // Filled in before the example, and in digits, so that our own code can count again.
+    ...(isAboutPrice(topic) && {
+      made_of: text,
+      sum: { type: "string", pattern: "^[0-9]+( [x+-] [0-9]+)* = [0-9]+$" },
+    }),
+    example: paragraph,
+    mistake: paragraph,
+    today: paragraph,
+    steps: { type: "array", items: text, minItems: 3, maxItems: 5 },
+    task: text,
     minutes: { type: "integer", minimum: 15, maximum: 120 },
-    done_when: { type: "string" },
+    done_when: text,
     submit_as: {
       type: "array",
-      items: {
-        type: "string",
-        enum: ["text", "voice", "link", "image", "document"],
-      },
+      items: { type: "string", enum: ["text", "voice", "link", "image", "document"] },
       minItems: 1,
     },
     record: {
@@ -56,24 +74,56 @@ export const lessonSchema = {
         type: "object",
         properties: {
           how: { type: "string", enum: ["camera", "screen", "hands"] },
-          what: { type: "string" },
+          what: text,
         },
         required: ["how", "what"],
         additionalProperties: false,
       },
     },
-  },
-  required: [
-    "paragraphs",
-    "steps",
-    "task",
-    "minutes",
-    "done_when",
-    "submit_as",
-    "record",
-  ],
-  additionalProperties: false,
-};
+  };
+  return {
+    type: "object",
+    properties,
+    required: Object.keys(properties),
+    additionalProperties: false,
+  };
+}
+
+const numbersIn = (text: string): string[] =>
+  text.replace(/(\d),(?=\d)/g, "$1").match(/\d+/g) ?? [];
+
+// Does the calculation hold, and is its result the one in the example? "3 x 500 + 200 = 1700"
+export function addsUp(sum: string, example: string): boolean {
+  const [left, result] = sum.split(" = ");
+  const total = left
+    .replaceAll(" - ", " + -")
+    .split(" + ")
+    .map((product) => product.split(" x ").reduce((all, n) => all * Number(n), 1))
+    .reduce((all, n) => all + n, 0);
+  return total === Number(result) && numbersIn(example).includes(result);
+}
+
+// The model likes to leave out a number, such as the price of one hour. Then the calculation itself follows.
+export function withSum(sum: string, example: string): string {
+  const told = numbersIn(example);
+  const complete = numbersIn(sum).every((n) => n === "0" || n === "1" || told.includes(n));
+  return complete ? example : `${example} ${sum}`;
+}
+
+export function toLesson(raw: RawLesson): Lesson {
+  const { opening, parts, why, sum, mistake, today, steps, task, minutes, done_when, submit_as, record } = raw;
+  const example = sum ? withSum(sum, raw.example) : raw.example;
+  return {
+    // The last part is sometimes the same as why.
+    paragraphs: [opening, [...new Set([...parts, why])].join(" "), example, mistake, today],
+    steps,
+    task,
+    minutes,
+    done_when,
+    submit_as,
+    record,
+  };
+}
 
 export function lessonMessages(
   languageName: string,
@@ -88,20 +138,25 @@ export function lessonMessages(
   // A topic from another part of life. The rest of the profile would only pull the lesson away from it.
   const alone = about.experience === "";
   const idea = alone ? { learn: rest.learn, title: rest.title } : rest;
-  // Rules that do not belong to the topic end up in the lesson, so each one is only there when it is needed.
-  const priceRules = /\b(pric|cost|charg|rates?\b|fees?\b)/i.test(topic.search_phrase)
-    ? " The prices they have set stay as they are, and prices of different offers are never added up. No cost of a whole month or year may be counted in full for one piece."
-    : "";
   const investingRules = aboutInvesting
     ? `
-This lesson is about investing, and people can lose their money. Teach how to look at an investment and check it, never which one to choose. Coins, funds, shares and projects may be named as something to take a look at, never as a good one, a pick or a tip. Never tell anybody to put money in, to buy or to start a payment, and name no amount to invest. The task, the steps and done_when are only about checking and writing down what was found. Whatever they show to others says what they checked, not what to buy. Paragraph 5 ends with this, in the language of the lesson: do your own research (DYOR), money can be lost, and invest only if you decide so yourself.`
+This lesson is about investing, and people can lose their money. Teach how to look at an investment and check it, never which one to choose. Coins, funds, shares and projects may be named as something to take a look at, never as a good one, a pick or a tip. Never tell anybody to put money in, to buy or to start a payment, and name no amount to invest. The task, the steps and done_when are only about checking and writing down what was found. Whatever they show to others says what they checked, not what to buy.`
     : "";
   const opening = alone
-    ? "what they will be able to do, what they need for it, and how to tell that this is the right method."
-    : "one real moment from <project> that belongs to this idea, retold to them with \"you\" and without adding anything, and what this method could change about it. Never claim that it went wrong because of something they did not say.";
+    ? "what they will be able to do after this lesson, and what they need for it."
+    : "one real moment from <project> that belongs to this idea, and what this method could change about it.";
   const example = alone
-    ? "the method done once from start to finish on an everyday example, in the order of the steps, with everyday amounts, so they can copy it."
-    : `the method done once from start to finish on their own work from this idea, with the real words written out, so they can copy it. They will show this to real people, so take amounts, prices, dates, results and names from <project>, and never make up a result or a name. When the method needs an amount that is not there, write "for example" before it and say that they put their own.${priceRules} The example is made for ${about.for_whom}.`;
+    ? "the method done once from start to finish on an everyday example."
+    : `the method done once from start to finish on their own work from <project>, for ${about.for_whom}.`;
+  const sum = isAboutPrice(topic)
+    ? `
+- made_of: what the price in the example is made of when it is worked out as in parts, each with its amount.
+- sum: the same as one calculation with its result, in digits.`
+    : "";
+
+  const warning = aboutInvesting
+    ? " The last sentence tells them to do their own research (DYOR), that money can be lost, and that only they decide whether to invest."
+    : "";
 
   return [
     system(languageName),
@@ -120,20 +175,19 @@ ${JSON.stringify(about)}
 ${lastFeedback ?? "(none)"}
 </last_feedback>
 
-Write the lesson for the chosen idea. It must teach the method in learn, which is new to them. Never explain what is already in known, and never say that they cannot do something unless they said so themselves. Do not list their tools or count them. They know their own life, so do not retell it. Call them "you", never "I" or "we".
-- paragraphs: exactly 5 paragraphs of 45 to 55 words each. Do not stop before the fifth.
-  1: ${opening}
-  2: the method, in plain words: its parts, their order, and why it works.
-  3: ${example}
-  4: the mistake beginners make with this method, how to notice it, and how to put it right.
-  5: what to do today, and what they can check themselves to see that it worked. Never a reply, a sale or anything else that another person has to do.
-  All five are finished sentences without gaps. Never mention these instructions, links, filming, handing in or the minutes that the task takes inside the paragraphs.${investingRules}
-- steps: 3 to 5 clear steps for the task. Do not put numbers in front.
-- task: one task on their own real work that uses this idea and leaves something they can show.
-- minutes: an integer from 15 to 120.
-- done_when: one check that they can do alone today, about the thing they made. It never needs a reply or anything else from another person.
+Write the lesson for the chosen idea. It teaches the method in learn, which is new to them; what stands in known they can do already. Talk to them with "you", warmly and plainly, like a good teacher at their table.
+- opening: ${opening} 2 or 3 sentences.
+- parts: the method in 2 to 4 parts, in the order in which they are done. Each one says what to do and how to do it well, in 1 or 2 sentences.
+- why: why this method works. 1 sentence.${sum}
+- example: ${example}${sum && " It says each amount in sum and what it is for."} It has the real words and numbers in it. 3 to 6 sentences.
+- mistake: what beginners get wrong with this method, how to notice it and how to put it right. 2 to 4 sentences.
+- today: what they do today, and how they can see for themselves that it worked. 2 or 3 sentences.${warning}
+- steps: 3 to 5 steps for the task, without numbers in front.
+- task: one task on their own real work that uses this method and leaves something they can show.
+- minutes: how long the task takes, from 15 to 120.
+- done_when: what they have in front of them when the task is done.
 - submit_as: choose from text, voice, link, image, document.
-- record: 1 to 3 items telling what to film while doing the task (camera, screen, or hands), so nothing has to be filmed again.`,
+- record: 1 to 3 things to film while doing the task (camera, screen, or hands).${investingRules}`,
     },
   ];
 }

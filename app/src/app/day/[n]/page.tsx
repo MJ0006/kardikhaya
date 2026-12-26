@@ -149,6 +149,11 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
             {en.investingNote}
           </p>
         )}
+        {lesson.about_price && (
+          <p role="note" className="text-base leading-relaxed text-muted">
+            {en.priceNote}
+          </p>
+        )}
       </section>
 
       {links.length > 0 && (

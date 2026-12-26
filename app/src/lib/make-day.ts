@@ -1,4 +1,4 @@
-import { pagesFor, pickIdeas, type Page } from "./pick";
+import { misusesNumbers, pagesFor, pickIdeas, type Page } from "./pick";
 import {
   ideasMessages,
   ideasSchema,
@@ -7,7 +7,15 @@ import {
   type Idea,
   type Topic,
 } from "./prompts/ideas";
-import { lessonMessages, lessonSchema, type Lesson } from "./prompts/lesson";
+import {
+  addsUp,
+  isAboutPrice,
+  lessonMessages,
+  lessonSchema,
+  toLesson,
+  type Lesson,
+  type RawLesson,
+} from "./prompts/lesson";
 import type { BrandMap, Profile } from "./prompts/profile";
 import { askJson, decide } from "./sarvam";
 import { search } from "./treg";
@@ -75,6 +83,38 @@ export async function makeOwnTopic(
   };
 }
 
+// A lesson about a price is written again when its sum is wrong. After the fourth time, or when the check itself fails, the lesson counts as it is.
+async function writeLesson(
+  userId: string | null,
+  languageName: string,
+  topic: Topic,
+  profile: Profile,
+  lastFeedback: string | null,
+  aboutInvesting: boolean,
+): Promise<Lesson> {
+  const write = () =>
+    askJson<RawLesson>(
+      userId,
+      "lesson",
+      lessonSchema(topic),
+      lessonMessages(languageName, topic, profile, lastFeedback, aboutInvesting),
+    );
+  let raw = await write();
+  if (!isAboutPrice(topic)) return toLesson(raw);
+  try {
+    for (let again = 0; again < 3; again++) {
+      const right =
+        addsUp(raw.sum ?? "", raw.example) &&
+        !(await misusesNumbers(userId, topic, toLesson(raw).paragraphs[2]));
+      if (right) break;
+      raw = await write();
+    }
+  } catch (error) {
+    console.error(error);
+  }
+  return { ...toLesson(raw), about_price: true };
+}
+
 // Without links the lesson is still a lesson, so a failed search never stops it.
 export async function makeLesson(
   userId: string | null,
@@ -95,12 +135,7 @@ export async function makeLesson(
       console.error(error);
       return [];
     }),
-    askJson<Lesson>(
-      userId,
-      "lesson",
-      lessonSchema,
-      lessonMessages(languageName, topic, profile, lastFeedback, aboutInvesting),
-    ),
+    writeLesson(userId, languageName, topic, profile, lastFeedback, aboutInvesting),
   ]);
   return { resources, lesson: { ...lesson, about_investing: aboutInvesting } };
 }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ideaList, isAccepted, verdict } from "./days";
 import { threeBest } from "./pick";
-import { withProject, type Idea } from "./prompts/ideas";
-import { lessonSchema } from "./prompts/lesson";
+import { withProject, type Idea, type Topic } from "./prompts/ideas";
+import { addsUp, lessonMessages, lessonSchema, withSum } from "./prompts/lesson";
 import { withEdits, type Profile } from "./prompts/profile";
 
 describe("isAccepted", () => {
@@ -37,10 +37,45 @@ describe("verdict", () => {
 });
 
 describe("the lesson", () => {
+  const topic = {
+    title: "A price for a blouse",
+    learn: "count material and hours",
+    search_phrase: "how to price a blouse",
+    about: { name: "Shop", for_whom: "brides", experience: "40 blouses." },
+  } as Topic;
+  const profile = { summary: "", known: [], goal: "", phrases: [] } as unknown as Profile;
+
   it("cannot have gaps such as [number]", () => {
-    const pattern = new RegExp(lessonSchema.properties.paragraphs.items.pattern);
+    const pattern = new RegExp(lessonSchema(topic).properties.example.pattern);
     expect(pattern.test("The blouse costs [number] rupees.")).toBe(false);
     expect(pattern.test("यह plain blouse ₹350 का है। Write it down.")).toBe(true);
+  });
+
+  it("only counts when it is about a price", () => {
+    expect(lessonSchema(topic).required).toContain("sum");
+    expect(lessonSchema({ ...topic, search_phrase: "sew a blouse" }).required).not.toContain("sum");
+  });
+
+  // The model repeated such words to the reader: "You do not add other offers", "for example" in a Telugu sentence.
+  it("is asked for without forbidding anything and without words to copy", () => {
+    const asked = lessonMessages("Telugu", topic, profile, null, false)[1].content as string;
+    expect(asked).not.toMatch(/\b(never|do not|don't|must not|avoid|without)\b(?! numbers in front)|for example|such as/i);
+  });
+});
+
+describe("the sum of a lesson about a price", () => {
+  it("is counted again, and its result has to be in the example", () => {
+    expect(addsUp("3 x 500 + 200 = 1700", "3 hours and the paint make 1,700.")).toBe(true);
+    expect(addsUp("1500 - 300 = 1200", "1500 less 300 is 1200.")).toBe(true);
+    expect(addsUp("100 + 300 + 200 = 700", "100, 300 and 200 make 700.")).toBe(false);
+    expect(addsUp("1500 + 300 = 1800", "The price is 5400.")).toBe(false);
+  });
+
+  it("follows the example when that leaves out a number", () => {
+    expect(withSum("3 x 500 + 40 = 1540", "3 hours, and 40 for paint, make 1540.")).toBe(
+      "3 hours, and 40 for paint, make 1540. 3 x 500 + 40 = 1540",
+    );
+    expect(withSum("1 x 1500 + 0 = 1500", "The price is 1,500.")).toBe("The price is 1,500.");
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Idea } from "./prompts/ideas";
+import type { Idea, Topic } from "./prompts/ideas";
 import { decideAll } from "./sarvam";
 import { search } from "./treg";
 
@@ -103,6 +103,32 @@ export async function pagesFor(
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
     .map(({ page }) => page);
+}
+
+// Our code can count again, but not see that hours were added to rupees, or that the price of a painting became the price of an hour.
+export async function misusesNumbers(
+  userId: string | null,
+  topic: Topic,
+  example: string,
+): Promise<boolean> {
+  const scores = await decideAll(
+    userId,
+    { project: topic.about.experience, lesson: topic.title, example },
+    [
+      {
+        question:
+          "Does the example add hours to money, or use one number for something that it does not stand for, such as a price of a finished piece as a price of an hour?",
+        criteria: ["No, every number is used for what it is.", "Perhaps.", "Yes."],
+      },
+      {
+        question:
+          "Does the example count a fact from project wrongly, for example by dividing or multiplying a price that is already the price of one piece, or by taking it as the price of an hour?",
+        criteria: ["No.", "Perhaps.", "Yes."],
+      },
+    ],
+  );
+  // 9 examples with this fault scored 1.5 to 3.3 on both together, 16 without it 0.1 to 1.2.
+  return scores[0] + scores[1] >= 1.4;
 }
 
 function numbered(texts: string[]): Record<string, string> {

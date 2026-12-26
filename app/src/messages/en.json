@@ -91,6 +91,7 @@
   "lessonOldLanguage": "This lesson is still in the language you had before. You can have it written again in your new language. The task may then be a little different.",
   "writeLesson": "Write my lesson",
   "investingNote": "This is not advice on where to put your money. Take a look, do your own research (DYOR), and invest only if you decide so yourself. You can lose money.",
+  "priceNote": "The amounts in the example that you did not tell us are only there to show the method. Put in your own.",
   "lessonLinks": "To read or watch",
   "taskTitle": "Your task",
   "taskMinutes": "About {n} minutes",
