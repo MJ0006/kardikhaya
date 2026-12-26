@@ -42,7 +42,13 @@ export function StartForm({
           label={savedLanguage ? en.changeLanguage : en.start}
           url="/api/start"
           body={{ language }}
-          onDone={() => router.refresh()}
+          onDone={() => {
+            if (savedLanguage) {
+              router.refresh();
+            } else {
+              router.push("/interview");
+            }
+          }}
         />
       </div>
     </div>

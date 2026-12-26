@@ -108,6 +108,32 @@ export async function decide(
   };
 }
 
+// Many questions about the same thing in one call. Gives the score of each.
+export async function decideAll(
+  userId: string | null,
+  state: Record<string, unknown>,
+  questions: { question: string; criteria: string[] }[],
+): Promise<number[]> {
+  if (userId !== null) await spend(userId, "decide", 0.05);
+  const res = await getClient().decisions.create({
+    model: "sarvam-prism",
+    state,
+    questions: Object.fromEntries(
+      questions.map(({ question, criteria }, i) => [
+        `q${i}`,
+        { type: "score" as const, instructions: question, criteria },
+      ]),
+    ),
+  });
+  return questions.map((_, i) => {
+    const answer = res.answers[`q${i}`];
+    if (!answer || answer.type !== "score") {
+      throw new Error("Unexpected decision answer type");
+    }
+    return answer.score;
+  });
+}
+
 export async function seeImage(
   userId: string | null,
   bytes: Uint8Array,

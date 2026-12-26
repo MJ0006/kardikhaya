@@ -2,9 +2,10 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { keepLinks } from "../src/lib/days";
+import { dropGaps } from "../src/lib/days";
 import { fixedQuestions, next, type Answer } from "../src/lib/interview";
 import { languages, type LanguageCode } from "../src/lib/languages";
+import { pagesFor, pickIdeas } from "../src/lib/pick";
 import { ideasMessages, ideasSchema, type Idea } from "../src/lib/prompts/ideas";
 import { lessonMessages, lessonSchema, type Lesson } from "../src/lib/prompts/lesson";
 import {
@@ -20,6 +21,7 @@ import {
   depthQuestion,
   depthQuestionMessages,
   depthQuestionSchema,
+  followUpMessages,
   topicsMessages,
   topicsSchema,
   weakPointsMessages,
@@ -59,13 +61,12 @@ function renderReport(
   map: BrandMap,
   trendResults: { title: string; url: string }[],
   ideas: Idea[],
-  lessonResults: { title: string; url: string }[],
+  pages: { title: string; url: string }[],
   lesson: Lesson,
   timings: { label: string; seconds: number }[],
 ): string {
   const firstIdea = ideas[0];
   const totalWords = wordCount(lesson.paragraphs.join(" "));
-  const kept = keepLinks(lesson.links, lessonResults);
   const lines: string[] = [];
 
   lines.push(`# ${name} (${data.language})`, "");
@@ -80,10 +81,17 @@ function renderReport(
   lines.push(`- **Skill focus:** ${profile.skill_focus}`);
   lines.push(`- **Goal:** ${profile.goal}`);
   lines.push(`- **Summary:** ${profile.summary}`);
+  lines.push(
+    "- **Projects:**",
+    ...profile.projects.flatMap((x) => [
+      `  - ${x.name} (for ${x.for_whom})`,
+      `    ${x.experience}`,
+    ]),
+  );
   lines.push("- **Known:**", ...profile.known.map((x) => `  - ${x}`));
   lines.push("- **Gaps:**", ...profile.gaps.map((x) => `  - ${x}`));
+  lines.push("- **Tried without success:**", ...profile.tried.map((x) => `  - ${x}`));
   lines.push("- **Interests:**", ...profile.interests.map((x) => `  - ${x}`));
-  lines.push("- **Experience:**", ...profile.experience.map((x) => `  - ${x}`));
   lines.push("- **Phrases:**");
   for (const phrase of profile.phrases) {
     const flag = isExactQuote(phrase, data.answers) ? "" : " — NOT A QUOTE";
@@ -113,11 +121,12 @@ function renderReport(
   ideas.forEach((idea, i) => {
     lines.push(`### ${i + 1}. ${idea.title}`, "");
     lines.push(`- **Gap:** ${idea.gap}`);
+    lines.push(`- **Project:** ${idea.project}`);
     lines.push(`- **Learn:** ${idea.learn}`);
     lines.push(`- **Why you:** ${idea.why_you}`);
     lines.push(`- **Pillar:** ${idea.pillar}`);
     lines.push(`- **Subtopic:** ${idea.subtopic}`);
-    lines.push(`- **Search phrase:** ${idea.search_phrase}`, "");
+    lines.push(`- **Search:** ${idea.trade} ${idea.search_phrase}`, "");
   });
 
   lines.push("## Lesson (Idea 1)", "");
@@ -137,20 +146,11 @@ function renderReport(
     lines.push(`- **${rec.how}:** ${rec.what}`);
   }
 
-  lines.push("", "### Lesson Search Results", "");
-  if (lessonResults.length === 0) {
+  lines.push("", "### Pages", "");
+  if (pages.length === 0) {
     lines.push("(none)");
   } else {
-    lessonResults.forEach((r, i) => lines.push(`${i + 1}. [${r.title}](${r.url})`));
-  }
-
-  lines.push("", `### Kept Links (from ${JSON.stringify(lesson.links)})`, "");
-  if (kept.length === 0) {
-    lines.push("(none)");
-  } else {
-    for (const r of kept) {
-      lines.push(`- [${r.title}](${r.url})`);
-    }
+    pages.forEach((p) => lines.push(`- [${p.title}](${p.url})`));
   }
   lines.push("");
 
@@ -229,6 +229,31 @@ async function main() {
     }
 
     const nextN = data.answers.reduce((m, a) => Math.max(m, a.n), 0) + 1;
+
+    if (step.follows) {
+      const last = data.answers.find((a) => a.n === step.follows)!;
+      const res = await askJson<DepthQuestionResult>(
+        null,
+        "follow_up",
+        depthQuestionSchema,
+        followUpMessages(languageName, last, step.index, data.answers),
+      );
+      data.answers.push({
+        n: nextN,
+        round: step.round,
+        topic: step.topic,
+        level: step.level,
+        question: res.question,
+        answer: null,
+        notes: null,
+        skipped: false,
+        depth: null,
+        follows: step.follows,
+      });
+      await save(filePath, data);
+      console.log(res.question);
+      return;
+    }
 
     if (
       step.round === "basics" ||
@@ -341,7 +366,11 @@ async function main() {
     askJson<{ ideas: Idea[] }>(
       null,
       "ideas",
-      ideasSchema(map.pillars.map((p) => p.name), profile.gaps),
+      ideasSchema(
+        map.pillars.map((p) => p.name),
+        profile.gaps,
+        profile.projects,
+      ),
       ideasMessages(
         languageName,
         profile,
@@ -352,10 +381,11 @@ async function main() {
       ),
     ),
   );
-  const firstIdea = ideasRes.ideas[0];
-  const lessonResults = await timed("search(idea)", () =>
-    search(firstIdea.search_phrase),
+  const ideas = await timed("pick ideas", () =>
+    pickIdeas(null, ideasRes.ideas, profile.tried),
   );
+  const firstIdea = ideas[0];
+  const pages = await timed("pages", () => pagesFor(null, firstIdea));
   const lesson = await timed("lesson", () =>
     askJson<Lesson>(
       null,
@@ -365,12 +395,12 @@ async function main() {
         languageName,
         firstIdea,
         profile,
-        data.answers,
         null,
-        lessonResults,
       ),
     ),
   );
+
+  lesson.paragraphs = dropGaps(lesson.paragraphs);
 
   await mkdir(mineDir, { recursive: true });
   const outPath = path.join(mineDir, `out-${name}.md`);
@@ -382,8 +412,8 @@ async function main() {
       profile,
       map,
       trendResults,
-      ideasRes.ideas,
-      lessonResults,
+      ideas,
+      pages,
       lesson,
       timings,
     ),

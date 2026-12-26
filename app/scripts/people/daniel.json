@@ -168,8 +168,19 @@
       "round": "direction",
       "topic": null,
       "level": null,
-      "question": "Who would you like to help, and what changed your own life the most?",
-      "answer": "Junior backend developers in East Africa who know how to code late into the night on shaky Wi-Fi, have built real things, but stay invisible because they feel awkward explaining their work. What changed my life most was getting that first weekend invoice client to pay 3,000 KES for something tiny I built — it proved I didn't need a Silicon Valley job title for my code to matter.",
+      "question": "Who would you like to help?",
+      "answer": "Junior backend developers in East Africa who know how to code late into the night on shaky Wi-Fi, have built real things, but stay invisible because they feel awkward explaining their work.",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 16,
+      "round": "direction",
+      "topic": null,
+      "level": null,
+      "question": "What changed your own life the most?",
+      "answer": "What changed my life most was getting that first weekend invoice client to pay 3,000 KES for something tiny I built — it proved I didn't need a Silicon Valley job title for my code to matter.",
       "notes": null,
       "skipped": false,
       "depth": null

@@ -30,6 +30,8 @@ create table if not exists public.answers (
   depth int check (depth between 0 and 3),
   primary key (user_id, n)
 );
+-- The number of the question that this one follows up on.
+alter table public.answers add column if not exists follows int;
 
 create table if not exists public.days (
   user_id uuid not null references auth.users on delete cascade,

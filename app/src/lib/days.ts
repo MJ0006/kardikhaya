@@ -11,18 +11,15 @@ export function verdict([no, partly, yes]: [number, number, number]): Applied {
   return yes >= partly ? "yes" : "partly";
 }
 
-export function keepLinks<T>(numbers: number[], results: T[]): T[] {
-  const seen = new Set<number>();
-  const kept: T[] = [];
-  for (const n of numbers) {
-    if (!Number.isInteger(n) || n < 1 || n > results.length || seen.has(n)) {
-      continue;
-    }
-    seen.add(n);
-    kept.push(results[n - 1]);
-    if (kept.length >= 3) break;
-  }
-  return kept;
+// Only the third paragraph, the example to copy, may have gaps to fill in, such as [number].
+export function dropGaps(paragraphs: string[]): string[] {
+  return paragraphs.map((text, i) => {
+    if (i === 2 || !text.includes("[")) return text;
+    const whole = text
+      .split(/(?<=[.!?।])\s+/)
+      .filter((sentence) => !sentence.includes("["));
+    return whole.join(" ");
+  });
 }
 
 export function ideaList<T extends { title: string }>(

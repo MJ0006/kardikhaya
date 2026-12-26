@@ -12,6 +12,8 @@ export type Answer = {
   notes: string | null;
   skipped: boolean;
   depth: number | null;
+  // The number of the question that this one follows up on.
+  follows?: number | null;
 };
 
 export type NextQuestion = {
@@ -19,6 +21,7 @@ export type NextQuestion = {
   topic: string | null;
   level: number | null;
   index: number;
+  follows?: number;
 };
 
 export type Question = {
@@ -27,6 +30,7 @@ export type Question = {
   topic: string | null;
   level: number | null;
   question: string;
+  follows: number | null;
 };
 
 export const fixedQuestions: Record<
@@ -103,104 +107,141 @@ export const fixedQuestions: Record<
   },
   open: {
     "en-IN": [
-      "Tell me about the work you have done so far. All of it, big and small.",
+      "Tell me about the work you have done so far: jobs, things you made, help for family or friends, and what you never finished.",
     ],
     "hi-IN": [
-      "अब तक आपने जो भी काम किया है, उसके बारे में बताइए। छोटा हो या बड़ा, सब कुछ।",
+      "अब तक आपने जो भी काम किया है, उसके बारे में बताइए: नौकरी, खुद बनाई हुई चीज़ें, घरवालों या दोस्तों की मदद, और जो काम अधूरा रह गया।",
     ],
     "bn-IN": [
-      "এখন পর্যন্ত আপনি যা যা কাজ করেছেন, তার সবটা আমাকে বলুন। ছোট হোক বা বড়।",
+      "এখন পর্যন্ত আপনি যা যা কাজ করেছেন, তার কথা বলুন: চাকরি, নিজের হাতে বানানো জিনিস, বাড়ির লোক বা বন্ধুদের সাহায্য, আর যে কাজ শেষ করা হয়নি।",
     ],
     "gu-IN": [
-      "અત્યાર સુધી તમે જે પણ કામ કર્યું છે, તેના વિશે બધું કહો. નાનું હોય કે મોટું, બધું જ.",
+      "અત્યાર સુધી તમે કરેલા કામ વિશે કહો: નોકરી, જાતે બનાવેલી વસ્તુઓ, ઘરના લોકો કે મિત્રોને કરેલી મદદ, અને જે કામ અધૂરું રહી ગયું.",
     ],
     "kn-IN": [
-      "ಇದುವರೆಗೆ ನೀವು ಮಾಡಿರುವ ಎಲ್ಲಾ ಕೆಲಸಗಳ ಬಗ್ಗೆ ಹೇಳಿ. ಚಿಕ್ಕದಿರಲಿ, ದೊಡ್ಡದಿರಲಿ, ಎಲ್ಲವನ್ನೂ.",
+      "ಇದುವರೆಗೆ ನೀವು ಮಾಡಿರುವ ಕೆಲಸಗಳ ಬಗ್ಗೆ ಹೇಳಿ: ಉದ್ಯೋಗಗಳು, ನೀವೇ ತಯಾರಿಸಿದ ವಸ್ತುಗಳು, ಮನೆಯವರಿಗೆ ಅಥವಾ ಸ್ನೇಹಿತರಿಗೆ ಮಾಡಿದ ಸಹಾಯ, ಮತ್ತು ಅರ್ಧಕ್ಕೆ ನಿಲ್ಲಿಸಿದ ಕೆಲಸಗಳು.",
     ],
     "ml-IN": [
-      "ഇതുവരെ നിങ്ങൾ ചെയ്ത എല്ലാ ജോലികളെക്കുറിച്ചും എന്നോട് പറയൂ. ചെറുതായാലും വലുതായാലും എല്ലാം.",
+      "ഇതുവരെ നിങ്ങൾ ചെയ്ത കാര്യങ്ങളെക്കുറിച്ച് പറയൂ: ജോലികൾ, സ്വന്തമായി ഉണ്ടാക്കിയ സാധനങ്ങൾ, വീട്ടുകാർക്കോ കൂട്ടുകാർക്കോ ചെയ്ത സഹായം, പിന്നെ പാതിവഴിയിൽ നിർത്തിയ കാര്യങ്ങളും.",
     ],
     "mr-IN": [
-      "आतापर्यंत तुम्ही जे जे काम केलं आहे, त्याबद्दल सगळं सांगा. छोटं असो वा मोठं.",
+      "आतापर्यंत तुम्ही केलेल्या कामाबद्दल सांगा: नोकरी, स्वतः बनवलेल्या गोष्टी, घरच्यांना किंवा मित्रांना केलेली मदत, आणि जे काम अर्धवट राहिलं ते.",
     ],
     "od-IN": [
-      "ଏପର୍ଯ୍ୟନ୍ତ ଆପଣ ଯାହା ବି କାମ କରିଛନ୍ତି, ସବୁ କଥା ମତେ କୁହନ୍ତୁ। ଛୋଟ ହେଉ ବା ବଡ଼।",
+      "ଏପର୍ଯ୍ୟନ୍ତ ଆପଣ କରିଥିବା କାମ ବିଷୟରେ କୁହନ୍ତୁ: ଚାକିରି, ନିଜେ ତିଆରି କରିଥିବା ଜିନିଷ, ଘରଲୋକ କିମ୍ବା ସାଙ୍ଗମାନଙ୍କୁ କରିଥିବା ସାହାଯ୍ୟ, ଆଉ ଯେଉଁ କାମ ଅଧା ରହିଗଲା।",
     ],
     "pa-IN": [
-      "ਹੁਣ ਤੱਕ ਤੁਸੀਂ ਜੋ ਵੀ ਕੰਮ ਕੀਤਾ ਹੈ, ਮੈਨੂੰ ਉਸ ਬਾਰੇ ਦੱਸੋ। ਛੋਟਾ ਹੋਵੇ ਜਾਂ ਵੱਡਾ, ਸਭ ਕੁਝ।",
+      "ਹੁਣ ਤੱਕ ਤੁਸੀਂ ਜੋ ਵੀ ਕੰਮ ਕੀਤਾ ਹੈ, ਉਸ ਬਾਰੇ ਦੱਸੋ: ਨੌਕਰੀ, ਆਪਣੇ ਹੱਥੀਂ ਬਣਾਈਆਂ ਚੀਜ਼ਾਂ, ਘਰਦਿਆਂ ਜਾਂ ਦੋਸਤਾਂ ਦੀ ਮਦਦ, ਅਤੇ ਜੋ ਕੰਮ ਅਧੂਰਾ ਰਹਿ ਗਿਆ।",
     ],
     "ta-IN": [
-      "இதுவரை நீங்கள் செய்த எல்லா வேலைகளைப் பற்றியும் சொல்லுங்கள். சின்னதோ, பெரியதோ, எல்லாவற்றையும்.",
+      "இதுவரை நீங்கள் செய்த வேலைகளைப் பற்றி சொல்லுங்கள்: பார்த்த வேலைகள், நீங்களே செய்த பொருட்கள், குடும்பத்தினருக்கோ நண்பர்களுக்கோ செய்த உதவி, பாதியில் நிறுத்திய வேலைகளும்.",
     ],
     "te-IN": [
-      "ఇప్పటివరకు మీరు చేసిన పనులన్నింటి గురించి నాకు చెప్పండి. చిన్నవైనా, పెద్దవైనా, అన్నీ.",
+      "మీరు ఇప్పటివరకు చేసిన పనుల గురించి చెప్పండి: ఉద్యోగాలు, మీరు తయారు చేసినవి, ఇంట్లో వాళ్లకి లేదా స్నేహితులకి చేసిన సాయం, మధ్యలో ఆపేసినవి కూడా.",
     ],
   },
   direction: {
     "en-IN": [
       "What else do you want to learn and do?",
-      "Are you building a personal brand, a company brand, or both? What is it about?",
-      "Who would you like to help, and what changed your own life the most?",
+      "Should people know you by your own name, by the name of a business, or both? And what should they know you for?",
+      "Who would you like to help?",
+      "What changed your own life the most?",
     ],
     "hi-IN": [
       "आप आगे और क्या सीखना और करना चाहते हैं?",
-      "क्या आप अपने नाम का पर्सनल ब्रांड बना रहे हैं, किसी कंपनी का ब्रांड, या दोनों? यह किस बारे में है?",
-      "आप किन लोगों की मदद करना चाहते हैं, और आपकी अपनी ज़िंदगी में सबसे बड़ा बदलाव किस चीज़ से आया?",
+      "आप क्या चाहते हैं: लोग आपको आपके अपने नाम से जानें, किसी बिज़नेस के नाम से, या दोनों से? और किस काम के लिए जानें?",
+      "आप किन लोगों की मदद करना चाहते हैं?",
+      "आपकी अपनी ज़िंदगी में सबसे बड़ा बदलाव किस चीज़ से आया?",
     ],
     "bn-IN": [
       "আপনি আর কী কী শিখতে এবং করতে চান?",
-      "আপনি কি নিজের নামে পার্সোনাল ব্র্যান্ড গড়ছেন, কোনো কোম্পানির ব্র্যান্ড, নাকি দুটোই? সেটা কী নিয়ে?",
-      "আপনি কাদের সাহায্য করতে চান, আর আপনার নিজের জীবনে সবচেয়ে বড় বদল কী এনেছে?",
+      "আপনি কী চান: লোকে আপনাকে আপনার নিজের নামে চিনুক, কোনো ব্যবসার নামে, নাকি দুটোতেই? আর কোন কাজের জন্য চিনুক?",
+      "আপনি কাদের সাহায্য করতে চান?",
+      "আপনার নিজের জীবনে সবচেয়ে বড় বদল কী এনেছে?",
     ],
     "gu-IN": [
       "તમે આગળ બીજું શું શીખવા અને કરવા માંગો છો?",
-      "શું તમે તમારા નામની પર્સનલ બ્રાન્ડ બનાવી રહ્યા છો, કોઈ કંપનીની બ્રાન્ડ, કે બંને? તે શેના વિશે છે?",
-      "તમે કોની મદદ કરવા માંગો છો, અને તમારા પોતાના જીવનમાં સૌથી મોટો બદલાવ શેનાથી આવ્યો?",
+      "તમે શું ઇચ્છો છો: લોકો તમને તમારા પોતાના નામથી ઓળખે, કોઈ ધંધાના નામથી, કે બંનેથી? અને કયા કામ માટે ઓળખે?",
+      "તમે કોની મદદ કરવા માંગો છો?",
+      "તમારા પોતાના જીવનમાં સૌથી મોટો બદલાવ શેનાથી આવ્યો?",
     ],
     "kn-IN": [
       "ನೀವು ಇನ್ನೂ ಏನನ್ನು ಕಲಿಯಲು ಮತ್ತು ಮಾಡಲು ಬಯಸುತ್ತೀರಿ?",
-      "ನೀವು ನಿಮ್ಮ ಹೆಸರಿನಲ್ಲಿ ಪರ್ಸನಲ್ ಬ್ರ್ಯಾಂಡ್ ಕಟ್ಟುತ್ತಿದ್ದೀರಾ, ಕಂಪನಿ ಬ್ರ್ಯಾಂಡ್, ಅಥವಾ ಎರಡೂನಾ? ಅದು ಯಾವುದರ ಬಗ್ಗೆ?",
-      "ನೀವು ಯಾರಿಗೆ ಸಹಾಯ ಮಾಡಲು ಬಯಸುತ್ತೀರಿ, ಮತ್ತು ನಿಮ್ಮ ಸ್ವಂತ ಬದುಕಿನಲ್ಲಿ ಅತಿ ದೊಡ್ಡ ಬದಲಾವಣೆ ತಂದದ್ದು ಏನು?",
+      "ಜನ ನಿಮ್ಮನ್ನು ನಿಮ್ಮ ಸ್ವಂತ ಹೆಸರಿನಿಂದ ಗುರುತಿಸಬೇಕೇ, ಒಂದು ಬಿಸಿನೆಸ್ ಹೆಸರಿನಿಂದಲೇ, ಅಥವಾ ಎರಡರಿಂದಲೂ? ಯಾವ ಕೆಲಸಕ್ಕಾಗಿ ಗುರುತಿಸಬೇಕು?",
+      "ನೀವು ಯಾರಿಗೆ ಸಹಾಯ ಮಾಡಲು ಬಯಸುತ್ತೀರಿ?",
+      "ನಿಮ್ಮ ಸ್ವಂತ ಬದುಕಿನಲ್ಲಿ ಅತಿ ದೊಡ್ಡ ಬದಲಾವಣೆ ತಂದದ್ದು ಏನು?",
     ],
     "ml-IN": [
       "ഇനി നിങ്ങൾക്ക് വേറെ എന്തൊക്കെയാണ് പഠിക്കാനും ചെയ്യാനും ആഗ്രഹം?",
-      "നിങ്ങൾ സ്വന്തം പേരിലുള്ള ഒരു പേഴ്സണൽ ബ്രാൻഡാണോ, ഒരു കമ്പനി ബ്രാൻഡാണോ, അതോ രണ്ടുമാണോ ഉണ്ടാക്കുന്നത്? അത് എന്തിനെക്കുറിച്ചാണ്?",
-      "നിങ്ങൾക്ക് ആരെയാണ് സഹായിക്കാൻ ആഗ്രഹം, നിങ്ങളുടെ സ്വന്തം ജീവിതത്തിൽ ഏറ്റവും വലിയ മാറ്റം കൊണ്ടുവന്നത് എന്താണ്?",
+      "ആളുകൾ നിങ്ങളെ സ്വന്തം പേരിലാണോ, ഒരു ബിസിനസിന്റെ പേരിലാണോ, അതോ രണ്ടിലുമാണോ അറിയേണ്ടത്? ഏത് കാര്യത്തിനാണ് അറിയേണ്ടത്?",
+      "നിങ്ങൾക്ക് ആരെയാണ് സഹായിക്കാൻ ആഗ്രഹം?",
+      "നിങ്ങളുടെ സ്വന്തം ജീവിതത്തിൽ ഏറ്റവും വലിയ മാറ്റം കൊണ്ടുവന്നത് എന്താണ്?",
     ],
     "mr-IN": [
       "तुम्हाला पुढे आणखी काय शिकायचं आणि करायचं आहे?",
-      "तुम्ही स्वतःचा पर्सनल ब्रँड बनवत आहात, कंपनीचा ब्रँड, की दोन्ही? तो कशाबद्दल आहे?",
-      "तुम्हाला कुणाला मदत करायला आवडेल, आणि तुमच्या स्वतःच्या आयुष्यात सगळ्यात मोठा बदल कशामुळे आला?",
+      "लोकांनी तुम्हाला तुमच्या स्वतःच्या नावाने ओळखावं, एखाद्या व्यवसायाच्या नावाने, की दोन्हींनी? आणि कोणत्या कामासाठी ओळखावं?",
+      "तुम्हाला कुणाला मदत करायला आवडेल?",
+      "तुमच्या स्वतःच्या आयुष्यात सगळ्यात मोठा बदल कशामुळे आला?",
     ],
     "od-IN": [
       "ଆପଣ ଆଗକୁ ଆଉ କ'ଣ ଶିଖିବାକୁ ଓ କରିବାକୁ ଚାହାନ୍ତି?",
-      "ଆପଣ ନିଜର ପର୍ସନାଲ୍ ବ୍ରାଣ୍ଡ୍ ଗଢ଼ୁଛନ୍ତି, କୌଣସି କମ୍ପାନୀର ବ୍ରାଣ୍ଡ୍, ନା ଦୁଇଟି ଯାକ? ଏହା କେଉଁ ବିଷୟରେ?",
-      "ଆପଣ କାହାକୁ ସାହାଯ୍ୟ କରିବାକୁ ଚାହାନ୍ତି, ଆଉ ଆପଣଙ୍କ ନିଜ ଜୀବନରେ ସବୁଠୁ ବଡ଼ ପରିବର୍ତ୍ତନ କେଉଁଥିରୁ ଆସିଲା?",
+      "ଆପଣ କ'ଣ ଚାହାନ୍ତି: ଲୋକେ ଆପଣଙ୍କୁ ଆପଣଙ୍କ ନିଜ ନାଁରେ ଜାଣନ୍ତୁ, କୌଣସି ବ୍ୟବସାୟର ନାଁରେ, ନା ଦୁଇଟିରେ? ଆଉ କେଉଁ କାମ ପାଇଁ ଜାଣନ୍ତୁ?",
+      "ଆପଣ କାହାକୁ ସାହାଯ୍ୟ କରିବାକୁ ଚାହାନ୍ତି?",
+      "ଆପଣଙ୍କ ନିଜ ଜୀବନରେ ସବୁଠୁ ବଡ଼ ପରିବର୍ତ୍ତନ କେଉଁଥିରୁ ଆସିଲା?",
     ],
     "pa-IN": [
       "ਤੁਸੀਂ ਅੱਗੇ ਹੋਰ ਕੀ ਸਿੱਖਣਾ ਅਤੇ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?",
-      "ਕੀ ਤੁਸੀਂ ਆਪਣਾ ਪਰਸਨਲ ਬ੍ਰਾਂਡ ਬਣਾ ਰਹੇ ਹੋ, ਕਿਸੇ ਕੰਪਨੀ ਦਾ ਬ੍ਰਾਂਡ, ਜਾਂ ਦੋਵੇਂ? ਇਹ ਕਿਸ ਬਾਰੇ ਹੈ?",
-      "ਤੁਸੀਂ ਕਿਸ ਦੀ ਮਦਦ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ, ਅਤੇ ਤੁਹਾਡੀ ਆਪਣੀ ਜ਼ਿੰਦਗੀ ਵਿੱਚ ਸਭ ਤੋਂ ਵੱਡਾ ਬਦਲਾਅ ਕਿਸ ਚੀਜ਼ ਨਾਲ ਆਇਆ?",
+      "ਤੁਸੀਂ ਕੀ ਚਾਹੁੰਦੇ ਹੋ: ਲੋਕ ਤੁਹਾਨੂੰ ਤੁਹਾਡੇ ਆਪਣੇ ਨਾਮ ਨਾਲ ਜਾਣਨ, ਕਿਸੇ ਕਾਰੋਬਾਰ ਦੇ ਨਾਮ ਨਾਲ, ਜਾਂ ਦੋਵਾਂ ਨਾਲ? ਅਤੇ ਕਿਸ ਕੰਮ ਲਈ ਜਾਣਨ?",
+      "ਤੁਸੀਂ ਕਿਸ ਦੀ ਮਦਦ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?",
+      "ਤੁਹਾਡੀ ਆਪਣੀ ਜ਼ਿੰਦਗੀ ਵਿੱਚ ਸਭ ਤੋਂ ਵੱਡਾ ਬਦਲਾਅ ਕਿਸ ਚੀਜ਼ ਨਾਲ ਆਇਆ?",
     ],
     "ta-IN": [
       "இனிமேல் நீங்கள் வேறு என்ன கற்றுக்கொள்ளவும் செய்யவும் விரும்புகிறீர்கள்?",
-      "நீங்கள் உங்களுக்கென ஒரு பெர்சனல் பிராண்ட் உருவாக்குகிறீர்களா, ஒரு கம்பெனி பிராண்டா, அல்லது இரண்டுமா? அது எதைப் பற்றியது?",
-      "யாருக்கு உதவ விரும்புகிறீர்கள், உங்கள் சொந்த வாழ்க்கையில் மிகப்பெரிய மாற்றத்தைக் கொண்டுவந்தது எது?",
+      "மக்கள் உங்களை உங்கள் சொந்தப் பெயரால் அறிய வேண்டுமா, ஒரு தொழிலின் பெயராலா, அல்லது இரண்டாலுமா? எந்த வேலைக்காக அறிய வேண்டும்?",
+      "யாருக்கு உதவ விரும்புகிறீர்கள்?",
+      "உங்கள் சொந்த வாழ்க்கையில் மிகப்பெரிய மாற்றத்தைக் கொண்டுவந்தது எது?",
     ],
     "te-IN": [
       "మీరు ఇంకా ఏం నేర్చుకోవాలని, ఏం చేయాలని అనుకుంటున్నారు?",
-      "మీరు మీ పేరుతో పర్సనల్ బ్రాండ్ నిర్మిస్తున్నారా, కంపెనీ బ్రాండా, లేక రెండూనా? అది దేని గురించి?",
-      "మీరు ఎవరికి సహాయం చేయాలనుకుంటున్నారు, మీ స్వంత జీవితంలో అతిపెద్ద మార్పు తెచ్చింది ఏంటి?",
+      "జనం మిమ్మల్ని మీ సొంత పేరుతో గుర్తుపట్టాలా, ఒక బిజినెస్ పేరుతోనా, లేక రెండింటితోనా? ఏ పనికి గుర్తుపట్టాలి?",
+      "మీరు ఎవరికి సహాయం చేయాలనుకుంటున్నారు?",
+      "మీ స్వంత జీవితంలో అతిపెద్ద మార్పు తెచ్చింది ఏంటి?",
     ],
   },
 };
 
+// People often answer in a few words and leave the best things out. One small question more helps them.
+const SHORT_ANSWER = 100;
+const SHORT_STORY = 600;
+const FOLLOW_UPS_A_ROUND = 2;
+
+function needsFollowUp(last: Answer, answers: Answer[]): boolean {
+  const { round, answer } = last;
+  if (answer === null || last.skipped || round === "weak") return false;
+  if (answers.filter((a) => a.round === round && a.follows).length >= FOLLOW_UPS_A_ROUND) return false;
+  // Whoever told little about their work gets a second memory help.
+  if (round === "open") return answer.length < SHORT_STORY;
+  if (last.follows || answer.length >= SHORT_ANSWER) return false;
+  if (round === "depth") return last.depth !== null && last.depth > 0 && last.depth < (last.level ?? 1);
+  // Interests and the brand question are complete with a few words.
+  const index = answers.filter((a) => a.round === round && !a.follows).length - 1;
+  return index !== (round === "basics" ? 3 : 1);
+}
+
 export function next(
-  answers: Answer[],
+  all: Answer[],
   topics: string[],
 ): Answer | NextQuestion | null {
-  const unanswered = answers.find((a) => a.answer === null && !a.skipped);
+  const unanswered = all.find((a) => a.answer === null && !a.skipped);
   if (unanswered) return unanswered;
+
+  const last = all.reduce<Answer | null>((l, a) => (l === null || a.n > l.n ? a : l), null);
+  if (last && needsFollowUp(last, all)) {
+    const index = all.filter((a) => a.round === last.round && !a.follows).length - 1;
+    return { round: last.round, topic: last.topic, level: last.level, index, follows: last.n };
+  }
+  // Follow-ups do not count as questions of their own, except in depth, where they show the level again.
+  const answers = all.filter((a) => !a.follows || a.round === "depth");
 
   const basicsCount = answers.filter((a) => a.round === "basics").length;
   if (basicsCount < 4) {
@@ -243,7 +284,7 @@ export function next(
   }
 
   const directionCount = answers.filter((a) => a.round === "direction").length;
-  if (directionCount < 3) {
+  if (directionCount < 4) {
     return {
       round: "direction",
       topic: null,
@@ -255,20 +296,27 @@ export function next(
   return null;
 }
 
+// The question to show now. "write" means that the AI has to write it first, null that the interview is finished.
+// topics is null until the AI has picked them after round 1.
 export function openQuestion(
   answers: Answer[],
+  topics: string[] | null,
   language: LanguageCode,
-): Question | null {
-  const step = next(answers, []);
-  if (!step || "n" in step || step.round !== "basics") return null;
-  const maxN = answers.reduce((max, a) => (a.n > max ? a.n : max), 0);
-  const question = fixedQuestions.basics[language][step.index];
-  if (question === undefined) return null;
+): Question | "write" | null {
+  const step = next(answers, topics ?? []);
+  if (step === null) return null;
+  if ("question" in step) {
+    const { n, round, topic, level, question, follows } = step;
+    return { n, round, topic, level, question, follows: follows ?? null };
+  }
+  if (step.follows || step.round === "depth" || step.round === "weak") return "write";
+  if (topics === null && step.round !== "basics") return "write";
   return {
-    n: maxN + 1,
+    n: answers.reduce((max, a) => Math.max(max, a.n), 0) + 1,
     round: step.round,
-    topic: step.topic,
-    level: step.level,
-    question,
+    topic: null,
+    level: null,
+    question: fixedQuestions[step.round][language][step.index],
+    follows: null,
   };
 }

@@ -4,13 +4,27 @@ import { formatAnswers, system } from "./common";
 
 export type BrandType = "personal" | "company" | "both" | "none";
 
+// Things for different people stay apart, so that no lesson mixes them.
+export type Project = {
+  name: string;
+  for_whom: string;
+  // One text: with a list inside the list, the model sometimes put all projects into one.
+  experience: string;
+};
+
+// The people stand next to the name, so that the model has them in mind.
+export function projectLabel(project: Project): string {
+  return `${project.name}, for ${project.for_whom}`;
+}
+
 export type Profile = {
   first_name: string;
   summary: string;
+  projects: Project[];
   known: string[];
   gaps: string[];
+  tried: string[];
   interests: string[];
-  experience: string[];
   goal: string;
   skill_focus: string;
   brand: BrandType;
@@ -22,10 +36,25 @@ export const profileSchema = {
   properties: {
     first_name: { type: "string" },
     summary: { type: "string" },
+    projects: {
+      type: "array",
+      minItems: 1,
+      maxItems: 4,
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          for_whom: { type: "string" },
+          experience: { type: "string" },
+        },
+        required: ["name", "for_whom", "experience"],
+        additionalProperties: false,
+      },
+    },
     known: { type: "array", items: { type: "string" }, maxItems: 6 },
     gaps: { type: "array", items: { type: "string" }, maxItems: 4 },
+    tried: { type: "array", items: { type: "string" }, maxItems: 4 },
     interests: { type: "array", items: { type: "string" }, maxItems: 5 },
-    experience: { type: "array", items: { type: "string" }, maxItems: 6 },
     goal: { type: "string" },
     skill_focus: { type: "string" },
     brand: {
@@ -42,10 +71,11 @@ export const profileSchema = {
   required: [
     "first_name",
     "summary",
+    "projects",
     "known",
     "gaps",
+    "tried",
     "interests",
-    "experience",
     "goal",
     "skill_focus",
     "brand",
@@ -69,9 +99,11 @@ ${formatAnswers(answers)}
 Build a profile of this person using only facts from <answers>.
 - first_name: empty string if they did not say their name.
 - brand: personal, company, both, or none.
+- projects: go through all answers and list every site, product, service or shop they talk about, up to 4, each with a name of 2 to 6 words and for_whom, the people who read, use or buy it. A site for one group and a service for another are two projects, even when they use the same skill for both. Never put two groups into one for_whom. Someone without a project of their own gets one entry for what they study or want to learn.
+  experience: what really happened in this project, in 2 to 8 full sentences, with every number (hours, prices, dates, results) and what people said, when they told it. Include offers, mistakes and bad days. Everything they told goes into the project it belongs to, and nothing into two.
 - known: 3 to 6 things they can already do, each in 3 to 10 of your own words. Never put a gap, a wish or half a sentence here.
 - gaps: 2 to 4 things they cannot do yet or are afraid of, each in 3 to 12 of your own words.
-- experience: 3 to 6 real things that happened in their work, each with its numbers (hours, prices, dates, results) when they gave them. Include the mistakes and the bad days.
+- tried: up to 4 things they really did that brought nothing or too little, or that they gave up, each in one short sentence: what they did, where, and what came of it. Look in every answer, also inside sentences about something else. What they have not sent, started or finished yet does not belong here. An empty list when they told no such thing.
 - phrases: 5 pieces of 3 to 12 words, copied letter by letter from the A: lines, that sound most like them. Keep their exact spelling and alphabet, even where they mix two alphabets. Do not translate, rewrite, or add quotes or ellipses.
 The answers may be typed in the letters of another language. Write the profile in ${languageName} and in the ${languageName} alphabet. Only phrases keep their spelling.`,
     },
@@ -163,6 +195,7 @@ Build a map for this person following these 5 rules:
 5. One lens: every topic serves their mission, so the map fits only this person.
 
 Field rules:
+- who_you_help: one group of people, the one their goal is about. The projects in the profile are for different people: never join two groups, and never offer the material of one project to the people of another.
 - one_line: ties it together in at most 20 words.
 - pillars: 2 to 3 main topics, named so narrowly that they would not fit a stranger, each with 2 to 3 specific subtopics.
 - next_steps: 3 to 5 steps starting with something they can do this week.

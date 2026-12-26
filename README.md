@@ -9,9 +9,9 @@ to learn and one task to apply it, checks the work you did, and helps you share 
 
 > **Status, 26 December 2026:** day 2 of 5 at the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), track "Learn a New Skill".
 >
-> - **Online:** the start page, Google sign-in, 11 languages to choose from, free credits, and the first round of the interview, by voice or by typing.
-> - **Works in our tests, not in the app yet:** harder interview questions, brand map, ideas and lessons.
-> - **Next:** the whole interview, with questions read aloud.
+> - **Online:** the start page, Google sign-in, 11 languages to choose from, free credits, and the whole interview: questions read aloud, answers by voice or by typing.
+> - **Works in our tests, not in the app yet:** brand map, ideas and lessons.
+> - **Next:** the profile with the brand map.
 
 ## Why
 
@@ -33,10 +33,10 @@ The next topic builds on the feedback from the last one.
 
 | Product | Job | State |
 |---|---|---|
-| Sarvam 105B | interview questions, brand map, ideas, lessons, feedback, posts | first four work in our tests |
+| Sarvam 105B | interview questions, brand map, ideas, lessons, feedback, posts | interview questions online, the next three work in our tests |
 | Dictate | spoken answers into clean text | online |
-| Sarvam Prism | how deep an answer goes, and whether the task was really applied | first part works in our tests |
-| Bulbul | reads questions and lessons aloud | connected and tested |
+| Sarvam Prism | how deep an answer goes, and whether the task was really applied | first part online |
+| Bulbul | reads questions and lessons aloud | questions online |
 | Document AI | reads submitted documents | connected and tested |
 | Token Factory | looks at submitted photos | connected and tested |
 | Content Studio | voice-over in your own voice, only with your consent | connected and tested |

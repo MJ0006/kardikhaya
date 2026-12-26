@@ -139,7 +139,7 @@ export function weakPointsMessages(
 ${formatAnswers(answers)}
 </answers>
 
-Find 1 to 3 weak points from all their answers. A weak point is something they avoid, contradict, or say they cannot do, that stands between them and what they want. Say each one kindly and concretely.
+Find 1 to 3 weak points from all their answers. A weak point is something they avoid, contradict, or say they cannot do, that stands between them and what they want. Something they never did and never wanted is not a weak point. Say each one kindly and concretely.
 For tried, write "yes" for a weak point only when they told you about one time they did it, otherwise "no".
 Write one question for each weak point, in the same order. weak_points, tried and questions have the same length.
 - tried is "yes": ask about that one time: what they said or did, or what happened then.
@@ -161,3 +161,53 @@ export const depthCriteria: string[] = [
   "2 working: has done it and explains how",
   "3 advanced: explains trade-offs, mistakes or exceptions from experience",
 ];
+
+const FOLLOW_UP_ABOUT: Record<string, string[]> = {
+  basics: [
+    "what they do on an ordinary day there",
+    "one time they used this to help somebody or to solve something",
+    "what happened the last time this was difficult",
+  ],
+  direction: [
+    "what they have already tried for this, and where they stopped",
+    "",
+    "one person like this whom they know, and what is hard for that person",
+    "what was different in their life afterwards",
+  ],
+};
+
+// Uses depthQuestionSchema: the answer is one question. index is the one from next().
+export function followUpMessages(
+  languageName: string,
+  last: Answer,
+  index: number,
+  answers: Answer[],
+): SarvamAI.ChatCompletionRequestMessage[] {
+  const about =
+    last.round === "open"
+      ? last.follows
+        ? "something they started and then stopped, or that did not work, and how far they got"
+        : "something they made or did without being paid, for themselves, family or neighbours"
+      : last.round === "depth"
+        ? `one small part of <question> that is easy to remember, such as the last time they did it`
+        : FOLLOW_UP_ABOUT[last.round][index];
+  return [
+    system(languageName),
+    {
+      role: "user",
+      content: `<known>
+${formatAnswers(answers.filter((a) => a.n !== last.n))}
+</known>
+<question>${last.question}</question>
+<short_answer>${last.notes ?? last.answer}</short_answer>
+
+The person answered <question> in a few words. Ask one small question more, so that they tell what they would leave out.
+Ask about: ${about}.
+It must follow on from <short_answer>, not from anything in <known>. <known> is only there so that you never ask for the same thing twice.
+One sentence of at most 20 words with one question mark. Start with the question itself: do not repeat their answer first.
+If they say that they know or do nothing, or do not understand the question, ask instead what family or friends ask them to do.
+If they point to a website, a file or another person, ask instead for the most important part of it, in their own words.
+Never assume that something happened which they did not say. Never ask for a solution or a plan.`,
+    },
+  ];
+}

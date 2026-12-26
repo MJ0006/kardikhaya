@@ -8,7 +8,7 @@ import { createClient, getUserId } from "@/lib/supabase/server";
 import en from "@/messages/en.json";
 
 const ANSWER_COLUMNS =
-  "n, round, topic, level, question, answer, notes, skipped, depth";
+  "n, round, topic, level, question, answer, notes, skipped, depth, follows";
 
 async function InterviewSession() {
   const userId = await getUserId();
@@ -19,7 +19,7 @@ async function InterviewSession() {
   const supabase = await createClient();
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("language")
+    .select("language, topics")
     .eq("user_id", userId)
     .maybeSingle();
   if (profileError) throw profileError;
@@ -35,11 +35,18 @@ async function InterviewSession() {
   if (answersError) throw answersError;
 
   const language = profile.language as LanguageCode;
-  const initialQuestion = openQuestion((answers ?? []) as Answer[], language);
+  const topics = (profile.topics ?? null) as string[] | null;
+  const initialQuestion = openQuestion(
+    (answers ?? []) as Answer[],
+    topics,
+    language,
+  );
+  const initialKey =
+    initialQuestion === "write" ? "write" : (initialQuestion?.n ?? "done");
 
   return (
     <Interview
-      key={`${userId}:${language}:${initialQuestion?.n ?? "done"}`}
+      key={`${userId}:${language}:${initialKey}`}
       userId={userId}
       initialQuestion={initialQuestion}
     />

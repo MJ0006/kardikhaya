@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ideaList, isAccepted, keepLinks, verdict } from "./days";
+import { dropGaps, ideaList, isAccepted, verdict } from "./days";
 
 describe("isAccepted", () => {
   it("returns false with no feedback", () => {
@@ -32,18 +32,23 @@ describe("verdict", () => {
   });
 });
 
-describe("keepLinks", () => {
-  it("ignores 0, repeats, numbers too high, and caps at 3", () => {
-    const results = [
-      { title: "One" },
-      { title: "Two" },
-      { title: "Three" },
-      { title: "Four" },
-    ];
-    expect(keepLinks([0, 2, 2, 99, 4, 1, 3], results)).toEqual([
-      { title: "Two" },
-      { title: "Four" },
-      { title: "One" },
+describe("dropGaps", () => {
+  it("keeps the gaps in paragraph 3 and drops sentences with a gap elsewhere", () => {
+    const example = "The blouse costs [number] rupees.";
+    expect(
+      dropGaps([
+        "No gap here.",
+        "Add 1.5 hours. Write [what you found] down. Then stop.",
+        example,
+        "आज card बनाएं। यह काम [number] मिनट में हो जाएगा।",
+        "Do it today.",
+      ]),
+    ).toEqual([
+      "No gap here.",
+      "Add 1.5 hours. Then stop.",
+      example,
+      "आज card बनाएं।",
+      "Do it today.",
     ]);
   });
 });

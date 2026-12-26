@@ -168,8 +168,19 @@
       "round": "direction",
       "topic": null,
       "level": null,
-      "question": "आप किन लोगों की मदद करना चाहते हैं, और आपकी अपनी ज़िंदगी में सबसे बड़ा बदलाव किस चीज़ से आया?",
-      "answer": "Un brides aur working women ki jo har baar tight ya ill-fitting blouse se pareshaan hoti hain, aur chhote shehron ki un ladies tailors ki bhi jo meri tarah ₹350-₹600 mein apna talent bech deti hain। Meri zindagi mein sabse bada badlaav tab aaya jab 2022 mein ghar se nikal kar apni pehli alag dukaan ka chaabi haath mein li — us din laga ki ye sirf timepass nahi, mera apna kaam hai।",
+      "question": "आप किन लोगों की मदद करना चाहते हैं?",
+      "answer": "Un brides aur working women ki jo har baar tight ya ill-fitting blouse se pareshaan hoti hain, aur chhote shehron ki un ladies tailors ki bhi jo meri tarah ₹350-₹600 mein apna talent bech deti hain।",
+      "notes": null,
+      "skipped": false,
+      "depth": null
+    },
+    {
+      "n": 16,
+      "round": "direction",
+      "topic": null,
+      "level": null,
+      "question": "आपकी अपनी ज़िंदगी में सबसे बड़ा बदलाव किस चीज़ से आया?",
+      "answer": "Meri zindagi mein sabse bada badlaav tab aaya jab 2022 mein ghar se nikal kar apni pehli alag dukaan ka chaabi haath mein li — us din laga ki ye sirf timepass nahi, mera apna kaam hai।",
       "notes": null,
       "skipped": false,
       "depth": null
