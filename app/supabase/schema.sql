@@ -54,6 +54,10 @@ create table if not exists public.days (
   primary key (user_id, day_number)
 );
 
+-- What was written in the other languages, so that going back to one costs nothing.
+alter table public.profiles add column if not exists versions jsonb;
+alter table public.days add column if not exists versions jsonb;
+
 create table if not exists public.api_calls (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users on delete cascade,

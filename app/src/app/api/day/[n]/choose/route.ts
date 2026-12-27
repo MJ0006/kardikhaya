@@ -10,8 +10,8 @@ import {
 } from "@/lib/make-day";
 import { nextStep, type Feedback } from "@/lib/prompts/feedback";
 import type { Topic } from "@/lib/prompts/ideas";
-import type { Lesson } from "@/lib/prompts/lesson";
 import { withEdits, type BrandMap, type Profile } from "@/lib/prompts/profile";
+import { bringLessonBack, withLesson, type LessonDay } from "@/lib/saved";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -68,18 +68,15 @@ export async function POST(
 
     const { data: dayRows, error: daysError } = await supabase
       .from("days")
-      .select("day_number, ideas, topic, lesson, feedback")
+      .select("day_number, ideas, topic, lesson, resources, feedback, versions")
       .eq("user_id", userId)
       .order("day_number", { ascending: true });
     if (daysError) throw daysError;
 
-    const days = (dayRows ?? []) as {
-      day_number: number;
+    const days = (dayRows ?? []) as (LessonDay & {
       ideas: Topic[] | null;
-      topic: Topic | null;
-      lesson: Lesson | null;
       feedback: Feedback | null;
-    }[];
+    })[];
     const day = days.find((d) => d.day_number === n);
     if (!day) {
       throw new HttpError(409);
@@ -101,12 +98,19 @@ export async function POST(
       return { ok: true };
     }
 
+    // Written in this language before.
+    const kept = day.versions?.[lang.code];
+    if (old !== null && kept && !hasOldFacts(kept.lesson, removed)) {
+      await bringLessonBack(userId, day, kept);
+      return { ok: true };
+    }
+
     const admin = createAdminClient();
 
     let topic = day.topic;
     let isOld = old !== null && old.language !== lang.code && (!oldFacts || day.topic?.own === true);
     if (!topic) {
-      const match = ideaList(days).find((idea) => idea.title === title);
+      const match = ideaList(days).find((idea) => clean(idea.title) === title);
       isOld = match !== undefined && isInOldLanguage(lang.name, match);
       const chosen =
         match ?? (await makeOwnTopic(userId, lang.name, profile, map, title));
@@ -154,6 +158,7 @@ export async function POST(
         topic: named,
         lesson: { ...lesson, language: lang.code, removed: removed?.length ?? 0 },
         resources,
+        versions: oldFacts ? null : withLesson(day),
       })
       .eq("user_id", userId)
       .eq("day_number", n);

@@ -12,6 +12,7 @@ import {
   type Profile,
 } from "@/lib/prompts/profile";
 import { askJson } from "@/lib/sarvam";
+import { factsFromSentences, type SavedProfile, type Versions } from "@/lib/saved";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
     const supabase = await createClient();
     const { data: row, error: profileError } = await supabase
       .from("profiles")
-      .select("language, profile, built_from, skill_edit, goal_edit")
+      .select("language, profile, built_from, skill_edit, goal_edit, versions")
       .eq("user_id", userId)
       .maybeSingle();
     if (profileError) throw profileError;
@@ -76,10 +77,19 @@ export async function POST(request: Request) {
       mapMessages(lang.name, withEdits(right, row)),
     );
 
+    // What was written in the other languages still has the fact, so it is not used any more.
+    const others = row.versions as Versions<SavedProfile>;
+    const versions =
+      others &&
+      Object.fromEntries(
+        Object.entries(others).map(([code, other]) => [code, { ...other, built_from: 0, ideas: null }]),
+      );
+    const wrongAnywhere = [...wrong, ...factsFromSentences(others, right.removed ?? [])];
+
     const admin = createAdminClient();
     const { data: saved, error: saveError } = await admin
       .from("profiles")
-      .update({ profile: right, map })
+      .update({ profile: right, map, versions })
       .eq("user_id", userId)
       .eq("language", row.language)
       .eq("built_from", row.built_from)
@@ -107,7 +117,7 @@ export async function POST(request: Request) {
     for (const day of days as { day_number: number; ideas: Topic[] | null; topic: Topic }[]) {
       const { error } = await admin
         .from("days")
-        .update(withoutFacts(day, wrong))
+        .update({ ...withoutFacts(day, wrongAnywhere), versions: null })
         .eq("user_id", userId)
         .eq("day_number", day.day_number);
       if (error) throw error;
