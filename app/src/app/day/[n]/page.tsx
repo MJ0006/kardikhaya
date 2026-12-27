@@ -9,7 +9,7 @@ import { LessonView } from "@/components/LessonView";
 import { StartDay } from "@/components/StartDay";
 import { SubmitForm } from "@/components/SubmitForm";
 import { WriteLesson } from "@/components/WriteLesson";
-import { ideaList, isAccepted } from "@/lib/days";
+import { hasOldFacts, ideaList, isAccepted } from "@/lib/days";
 import { fileLinks } from "@/lib/file-links";
 import type { SentFile } from "@/lib/file-types";
 import type { Page } from "@/lib/pick";
@@ -58,7 +58,7 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
         .order("day_number", { ascending: true }),
       supabase
         .from("profiles")
-        .select("language")
+        .select("language, removed:profile->removed")
         .eq("user_id", userId)
         .maybeSingle(),
     ]);
@@ -122,16 +122,18 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
   const links = day.resources ?? [];
   const { lesson, feedback } = day;
   const accepted = isAccepted(day);
+  const oldFacts = hasOldFacts(lesson, profile?.removed as string[] | null);
   const sentFiles = feedback ? await fileLinks(day.files ?? []) : [];
 
   return (
     <div className="flex flex-col gap-4">
-      {!accepted && lesson.language !== profile?.language && (
+      {!accepted && (oldFacts || lesson.language !== profile?.language) && (
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
           <p className="text-base leading-relaxed text-foreground">
-            {en.lessonOldLanguage}
+            {oldFacts ? en.lessonOldFacts : en.lessonOldLanguage}
           </p>
-          <WriteLesson n={n} title={day.topic.title} />
+          {/* Whoever has handed in work decides alone whether the task may change. */}
+          <WriteLesson n={n} title={day.topic.title} auto={oldFacts && !feedback} />
         </section>
       )}
       <LessonView n={n} title={day.topic.title} lesson={lesson} links={links} />

@@ -1,7 +1,13 @@
-import { ideaList, isAccepted } from "@/lib/days";
+import { hasOldFacts, ideaList, isAccepted } from "@/lib/days";
 import { clean, HttpError, handle } from "@/lib/http";
 import { languages } from "@/lib/languages";
-import { isInOldLanguage, makeLesson, makeOwnTopic, renameTopic } from "@/lib/make-day";
+import {
+  correctTopic,
+  isInOldLanguage,
+  makeLesson,
+  makeOwnTopic,
+  renameTopic,
+} from "@/lib/make-day";
 import { nextStep, type Feedback } from "@/lib/prompts/feedback";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { Lesson } from "@/lib/prompts/lesson";
@@ -84,18 +90,21 @@ export async function POST(
       throw new Error(`Unknown language code: ${row.language}`);
     }
 
-    const oldLanguage = day.lesson?.language;
-    // An accepted day stays as it was, also after a change of language.
-    if (day.lesson !== null && (oldLanguage === lang.code || isAccepted(day))) {
+    const profile = withEdits(row.profile as Profile, row);
+    const map = row.map as BrandMap;
+    const { removed } = row.profile as Profile;
+
+    const old = day.lesson;
+    const oldFacts = old !== null && hasOldFacts(old, removed);
+    // An accepted day stays as it was, also after a change of language or a corrected fact.
+    if (old !== null && (isAccepted(day) || (old.language === lang.code && !oldFacts))) {
       return { ok: true };
     }
 
-    const profile = withEdits(row.profile as Profile, row);
-    const map = row.map as BrandMap;
     const admin = createAdminClient();
 
     let topic = day.topic;
-    let isOld = Boolean(oldLanguage);
+    let isOld = old !== null && old.language !== lang.code && (!oldFacts || day.topic?.own === true);
     if (!topic) {
       const match = ideaList(days).find((idea) => idea.title === title);
       isOld = match !== undefined && isInOldLanguage(lang.name, match);
@@ -121,6 +130,8 @@ export async function POST(
         throw new HttpError(409);
       }
       topic = savedDay.topic as Topic;
+    } else if (oldFacts) {
+      topic = await correctTopic(userId, lang.name, profile, map, topic);
     }
 
     const previousDay = days.find((d) => d.day_number === n - 1);
@@ -139,12 +150,18 @@ export async function POST(
 
     const save = admin
       .from("days")
-      .update({ topic: named, lesson: { ...lesson, language: lang.code }, resources })
+      .update({
+        topic: named,
+        lesson: { ...lesson, language: lang.code, removed: removed?.length ?? 0 },
+        resources,
+      })
       .eq("user_id", userId)
       .eq("day_number", n);
     // With two tabs at once the first lesson counts.
-    const { error: lessonError } = await (oldLanguage
-      ? save.eq("lesson->>language", oldLanguage)
+    const { error: lessonError } = await (old?.language
+      ? save
+          .eq("lesson->>language", old.language)
+          .filter("lesson->>removed", old.removed === undefined ? "is" : "eq", old.removed ?? null)
       : save.is("lesson", null));
     if (lessonError) throw lessonError;
 

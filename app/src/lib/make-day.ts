@@ -77,7 +77,20 @@ export async function makeOwnTopic(
   map: BrandMap,
   wish: string,
 ): Promise<Topic> {
-  return { ...(await topicFrom(userId, languageName, profile, map, wish)), title: wish };
+  return { ...(await topicFrom(userId, languageName, profile, map, wish)), title: wish, own: true };
+}
+
+// The same thing to learn, after a fact was taken out. The title, the reason and the project come from the corrected profile, because each of them could still tell the wrong fact.
+export async function correctTopic(
+  userId: string | null,
+  languageName: string,
+  profile: Profile,
+  map: BrandMap,
+  { learn, title, own, first_title = title }: Topic,
+): Promise<Topic> {
+  const wish = await inEnglish(userId, languageName, own ? title : learn);
+  const topic = await topicFrom(userId, languageName, profile, map, wish);
+  return { ...topic, ...(own && { title, own }), first_title };
 }
 
 // A topic out of one sentence.
@@ -202,7 +215,8 @@ export async function makeLesson(
   );
   const aboutInvesting = score >= 1;
   // Everything the prompt of the lesson shows. search_phrase is English already, and our code reads it.
-  const { search_phrase, ...idea } = topic;
+  // The old title could bring back a wrong fact, or the old language.
+  const { search_phrase, ...idea } = { ...topic, first_title: undefined, own: undefined };
   const { summary, known, goal, phrases } = profile;
   const person = { summary, known, goal, phrases };
   const [resources, lesson] = await Promise.all([

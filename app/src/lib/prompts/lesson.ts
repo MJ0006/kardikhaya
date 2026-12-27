@@ -21,6 +21,8 @@ export type Lesson = {
   about_price?: boolean;
   // Also set by our own code, so that a lesson can be written again after a change of language.
   language?: LanguageCode;
+  // How many of their sentences were out of the profile when it was written.
+  removed?: number;
 };
 
 // What the model fills in. The five texts of the lesson have names, because a list of five with a number of words came back stretched.

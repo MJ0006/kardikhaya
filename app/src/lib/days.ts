@@ -1,4 +1,6 @@
 import type { Topic } from "./prompts/ideas";
+import type { Lesson } from "./prompts/lesson";
+import type { Profile } from "./prompts/profile";
 
 export type Applied = "no" | "partly" | "yes";
 
@@ -8,6 +10,10 @@ export function isAccepted(day: {
 }): boolean {
   return day.feedback?.applied === "partly" || day.feedback?.applied === "yes";
 }
+
+// Was a fact taken out of the profile after this lesson was written? Then the lesson may still tell it.
+export const hasOldFacts = (lesson: Lesson, removed: Profile["removed"] | null) =>
+  (lesson.removed ?? 0) < (removed?.length ?? 0);
 
 // did: how sure it is, from 0 to 1, that they did something for the task. In 34 tests, empty words had 0.14 at most and real work 0.69 at least.
 export function verdict(did: number, partly: number, yes: number): Applied {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ideaList, isAccepted, verdict, withoutFacts } from "./days";
+import { hasOldFacts, ideaList, isAccepted, verdict, withoutFacts } from "./days";
 import { hasOtherLetters } from "./languages";
 import { threeBest } from "./pick";
 import { withProject, type Idea, type Topic } from "./prompts/ideas";
-import { addsUp, lessonMessages, lessonSchema, withSum } from "./prompts/lesson";
+import { addsUp, lessonMessages, lessonSchema, withSum, type Lesson } from "./prompts/lesson";
 import { withEdits, type Profile } from "./prompts/profile";
 
 describe("isAccepted", () => {
@@ -172,4 +172,13 @@ it("takes wrong facts out of the ideas that were kept", () => {
   expect(ideas).toEqual([idea("a", good, `${good} You paint.`)]);
   expect(topic?.about.experience).toBe("");
   expect(withoutFacts({ ideas: null, topic: null }, [wrong])).toEqual({ ideas: null, topic: null });
+});
+
+it("knows when a fact was taken out after a lesson was written", () => {
+  const lesson = (removed?: number) => ({ task: "Write a price.", removed }) as Lesson;
+  expect(hasOldFacts(lesson(), undefined)).toBe(false);
+  expect(hasOldFacts(lesson(1), ["I teach 6 children."])).toBe(false);
+  expect(hasOldFacts(lesson(1), ["I teach 6 children.", "I am 60."])).toBe(true);
+  // Lessons from before this was stored.
+  expect(hasOldFacts(lesson(), ["I teach 6 children."])).toBe(true);
 });
