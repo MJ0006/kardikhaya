@@ -128,7 +128,7 @@ export async function factsFrom(
   languageName: string,
   answers: Answer[],
 ): Promise<Facts> {
-  const groups = groupAnswers(answers).map((group) =>
+  const groups = groupAnswers(answers.filter((a) => a.notes ?? a.answer)).map((group) =>
     group.flatMap((from) =>
       sentencesOf(from.notes ?? from.answer ?? "").map(
         (said): Line => ({ from, said, fact: "", changed: Infinity }),
@@ -148,15 +148,16 @@ export async function factsFrom(
   } catch (error) {
     console.error(error);
   }
-  const facts = groups
-    .flat()
-    .map(({ from, said, fact, changed }) => {
-      if (changed < CHANGED) return fact;
-      // What is still wrong stays in the words of the person. A few words need their question.
-      return said.length < 40 ? `${from.question} “${said}”` : `“${said}”`;
-    });
+  const facts = new Map<string, string[]>();
+  for (const { from, said, fact, changed } of groups.flat()) {
+    // What is still wrong stays in the words of the person. A few words need their question.
+    const told =
+      changed < CHANGED ? fact : said.length < 40 ? `${from.question} “${said}”` : `“${said}”`;
+    if (told.trim()) facts.set(told, [...(facts.get(told) ?? []), said]);
+  }
   return {
-    facts: [...new Set(facts)].filter((fact) => fact.trim()),
+    facts: [...facts.keys()],
+    said: [...facts.values()].map((sentences) => sentences.join("\n")),
     phrases: ownPhrases(phrases.flat(), answers).slice(0, 6),
   };
 }

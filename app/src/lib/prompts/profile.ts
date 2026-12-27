@@ -28,6 +28,10 @@ export type RawProfile = Pick<Profile, "first_name" | "interests" | "skill_focus
 export type Profile = {
   // Everything they told. Profiles made before 26 December do not have it.
   facts?: string[];
+  // Only for our code. said: the sentence behind each fact, or several of them, one in a line. removed: the sentences whose facts were not right. made: new for each version, so that two devices at once cannot undo each other.
+  said?: string[];
+  removed?: string[];
+  made?: string;
   first_name: string;
   summary: string;
   projects: Project[];
@@ -41,7 +45,7 @@ export type Profile = {
   phrases: string[];
 };
 
-export type Facts = { facts: string[]; phrases: string[] };
+export type Facts = { facts: string[]; said: string[]; phrases: string[] };
 
 const text = { type: "string" };
 
@@ -58,6 +62,15 @@ export function sentencesOf(answer: string): string[] {
   }
   if (start) sentences.push(`${sentences.pop() ?? ""} ${start}`.trim());
   return sentences;
+}
+
+// The answers without the sentences whose facts were not right. The facts are written again with every new profile, so only the sentence can be remembered.
+export function withoutRemoved(answers: Answer[], removed: string[]): Answer[] {
+  return answers.map((answer) => {
+    const all = sentencesOf(answer.notes ?? answer.answer ?? "");
+    const left = all.filter((said) => !removed.includes(said));
+    return left.length === all.length ? answer : { ...answer, answer: left.join("\n"), notes: null };
+  });
 }
 
 // No pattern here: on so many texts it made the call hang until the time limit.
@@ -266,13 +279,16 @@ Field rules:
   ];
 }
 
-// What the person corrected counts more than what the app wrote.
+// What the person corrected counts more than what the app wrote. The model gets the facts, and not what is only for our code.
 export function withEdits(
   profile: Profile,
   edits: { skill_edit: string | null; goal_edit: string | null },
 ): Profile {
   return {
     ...profile,
+    said: undefined,
+    removed: undefined,
+    made: undefined,
     skill_focus: edits.skill_edit ?? profile.skill_focus,
     goal: edits.goal_edit ?? profile.goal,
   };

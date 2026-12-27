@@ -20,7 +20,8 @@ export type Idea = {
 };
 
 // Keeps a copy of its project, because a new profile can name the projects differently.
-export type Topic = Idea & { about: Project };
+// first_title: what the idea was called before a change of language, so that it does not come back as a new one.
+export type Topic = Idea & { about: Project; first_title?: string };
 
 export function withProject(idea: Idea, projects: Project[]): Topic {
   const about = projects.find((p) => projectLabel(p) === idea.project);

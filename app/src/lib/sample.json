@@ -1,0 +1,152 @@
+{
+  "answers": [
+    {
+      "question": "Who are you, and what field are you in?",
+      "answer": "I am Meena, a retired geography teacher from Shillong. I taught for 31 years and now I paint the Khasi hills in watercolour every morning before breakfast."
+    },
+    {
+      "question": "What do you know well?",
+      "answer": "Painting, and I mix my own green from two blues and a yellow because the greens from the shop look false."
+    },
+    {
+      "question": "What do you not know yet, or struggle with?",
+      "answer": "I struggle to sell my paintings. I have about 200 in a trunk and I do not know how to ask a price."
+    },
+    {
+      "question": "Tell me about the work you have done so far.",
+      "answer": "I taught 31 years at a school. In 2023 I sold 3 paintings to a cafe for 1500 rupees each. In 2024 a gallery offered me a solo show and I refused, because I was afraid nobody would come. On Sundays I teach 6 children in my kitchen."
+    },
+    {
+      "question": "What else do you want to learn and do?",
+      "answer": "I want to put together one small exhibition of the hills, with a story next to each picture."
+    },
+    {
+      "question": "Should people know you by your own name, a business name, or both, and for what?",
+      "answer": "My own name."
+    },
+    {
+      "question": "Who would you like to help?",
+      "answer": "Older people who think that it is too late to begin something."
+    }
+  ],
+  "map": {
+    "pillars": [
+      {
+        "name": "asking a price for paintings",
+        "subtopics": [
+          "you do not know how to ask a price for the 200 paintings in your trunk",
+          "you struggle to sell your paintings and you refused a solo show in 2024 because you were afraid nobody would come"
+        ]
+      },
+      {
+        "name": "colour mixing and teaching",
+        "subtopics": [
+          "you mix your own green from two blues and a yellow because the greens from the shop look false",
+          "on Sundays you teach 6 children in your kitchen"
+        ]
+      },
+      {
+        "name": "one small hills exhibition",
+        "subtopics": [
+          "you want to put together one small exhibition of the hills with a story next to each picture",
+          "you want people to know you by your own name Meena"
+        ]
+      }
+    ],
+    "point_a": "you paint the Khasi hills in watercolour every morning before breakfast and you have about 200 paintings in a trunk",
+    "point_b": "you put together one small exhibition of the hills with a story next to each picture and you sell art by your own name Meena",
+    "one_line": "you paint hills and teach children and you want to help older people start again",
+    "next_steps": [
+      "pick 5 paintings from your trunk and write a short story for each one",
+      "ask 1 local shop how much they charge for watercolour paintings",
+      "tell 1 older person that it is not too late to begin something",
+      "set 1 price for 1 painting and put it next to 1 story",
+      "contact the cafe to ask if they want more paintings"
+    ],
+    "who_you_help": "older people who think that it is too late to begin something"
+  },
+  "day": {
+    "topic": {
+      "title": "Pick 1 price for 1 watercolour hills picture",
+      "pillar": "asking a price for paintings",
+      "why_you": "You have about 200 in a trunk and you do not know how to ask a price."
+    },
+    "ideas": [
+      {
+        "title": "Mix green from 2 blues and 1 yellow",
+        "learn": "use 2 blues and 1 yellow to mix green",
+        "why_you": "You know painting, and you mix your own green from two blues and a yellow because the greens from the shop look false.",
+        "pillar": "colour mixing and teaching"
+      },
+      {
+        "title": "Write a short story for 1 hill painting",
+        "learn": "write a short story for 1 painting",
+        "why_you": "You want to put together one small exhibition of the hills, with a story next to each picture.",
+        "pillar": "one small hills exhibition"
+      },
+      {
+        "title": "Pick 1 price for 1 watercolour hills picture",
+        "learn": "pick 1 price to ask for 1 painting",
+        "why_you": "You have about 200 in a trunk and you do not know how to ask a price.",
+        "pillar": "asking a price for paintings"
+      }
+    ],
+    "lesson": {
+      "task": "Pick 1 watercolour hills picture from your trunk. Work out 1 price for it using the 3 amounts. Write this price on a small card.",
+      "steps": [
+        "Pick 1 painting from your trunk.",
+        "Find the cost of paint and paper for that painting.",
+        "Find the cost of 1 hour of your work.",
+        "Add the paint cost, work cost, and story card cost.",
+        "Write the total on a card next to the painting."
+      ],
+      "record": [
+        {
+          "how": "camera",
+          "what": "your trunk and the 1 picked painting"
+        },
+        {
+          "how": "hands",
+          "what": "writing the price on the card"
+        }
+      ],
+      "minutes": 30,
+      "language": "en-IN",
+      "done_when": "You have 1 card with 1 price next to 1 painting.",
+      "submit_as": [
+        "text"
+      ],
+      "paragraphs": [
+        "You have about 200 paintings in a trunk and you do not know how to ask a price. This method can change that by giving you 1 clear price for 1 watercolour hills picture.",
+        "Pick 1 painting from your trunk. List the time, the paint cost, and the paper cost for that 1 painting. Add these 3 amounts together to get 1 price. Write this price on a small card next to the painting. This works because it turns your hidden work into 1 real number that buyers can see.",
+        "You pick 1 watercolour hills picture for art buyers and locals. The paint and paper cost 300 rupees. Your 1 hour of work is 400 rupees. The story card is 150 rupees. The total price is 850 rupees. You write 850 rupees on the card.",
+        "Beginners often forget to add their own time. You can notice this when your price feels too low. Put your time cost back into the total to fix it.",
+        "Today you pick 1 painting from your trunk. You work out 1 price for it and write it down. You can see it worked when you hold 1 card with 1 real number."
+      ],
+      "about_price": true,
+      "about_investing": false
+    },
+    "submission": "I took the small painting of Umiam lake and timed myself with the kitchen clock. The sky took 2 hours, the hills 3 hours and the lake 1 hour. I wrote the sum on a paper and put it next to the painting. My neighbour Bina looked at it and said the price is too low.",
+    "feedback": {
+      "sent": "2026-12-27T08:02:11.142Z",
+      "applied": "yes",
+      "worked": "You wrote 6 hours x 100 = 600 and paint + paper 180 and price 780 on the note next to the painting. This gives buyers 1 real number. It helps locals see your hidden work.",
+      "fix": "You did not list the paint cost and paper cost as 2 separate amounts. You can write paint 100 and paper 80 and add them to 180 before adding the 600.",
+      "next_focus": "Add paint and paper costs as 2 separate line items."
+    }
+  },
+  "next": [
+    {
+      "title": "Add paint and paper as 2 line items",
+      "learn": "List 2 line items 100 and 80"
+    },
+    {
+      "title": "ask 1 shop about watercolour painting prices today",
+      "learn": "ask 1 local shop how much they charge for watercolour paintings"
+    },
+    {
+      "title": "5 hills paintings with a short story written for each one",
+      "learn": "pick 5 paintings from your trunk and write a short story for each one"
+    }
+  ]
+}

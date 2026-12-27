@@ -1,8 +1,10 @@
 import { factsFrom } from "./facts";
 import { fixedQuestions, type Answer } from "./interview";
 import {
+  ownPhrases,
   profileMessages,
   profileSchema,
+  withoutRemoved,
   type BrandType,
   type Facts,
   type Profile,
@@ -107,7 +109,7 @@ export function worksOf(raw: RawProfile): RawProfile["projects"] {
 
 export function toProfile(
   raw: RawProfile,
-  { facts, phrases }: Facts,
+  { facts, phrases }: Pick<Facts, "facts" | "phrases">,
   sorted: Sorted[],
   brand: BrandType,
 ): Profile {
@@ -155,21 +157,74 @@ export function toProfile(
   };
 }
 
-// Everything they told, what it is about, and where each fact belongs.
+// What the facts are about, and where each one belongs.
+async function profileFrom(
+  userId: string | null,
+  languageName: string,
+  answers: Answer[],
+  told: Facts,
+  removed: string[],
+): Promise<Profile> {
+  const [raw, brand] = await Promise.all([
+    askJson<RawProfile>(
+      userId,
+      "profile",
+      profileSchema,
+      profileMessages(languageName, answers[0], told.facts),
+    ),
+    brandOf(userId, answers),
+  ]);
+  const sorted = await sortFacts(userId, told.facts, worksOf(raw));
+  return {
+    ...toProfile(raw, told, sorted, brand),
+    said: told.said,
+    removed,
+    made: crypto.randomUUID(),
+  };
+}
+
+// Everything they told, except what was not right before.
 export async function makeProfile(
   userId: string | null,
   languageName: string,
   answers: Answer[],
+  removed: string[] = [],
 ): Promise<Profile> {
-  const [told, brand] = await Promise.all([
-    factsFrom(userId, languageName, answers),
-    brandOf(userId, answers),
-  ]);
-  const raw = await askJson<RawProfile>(
-    userId,
-    "profile",
-    profileSchema,
-    profileMessages(languageName, answers[0], told.facts),
-  );
-  return toProfile(raw, told, await sortFacts(userId, told.facts, worksOf(raw)), brand);
+  const left = withoutRemoved(answers, removed);
+  const told = await factsFrom(userId, languageName, left);
+  return profileFrom(userId, languageName, left, told, removed);
+}
+
+// What stays when some facts are not right. The others keep their words, because writing them again could bring new mistakes.
+export function takeOut(
+  { facts = [], said = [], phrases, removed = [] }: Profile,
+  answers: Answer[],
+  wrong: string[],
+): { left: Answer[]; told: Facts; removed: string[] } {
+  const gone = [
+    ...removed,
+    ...facts.flatMap((fact, i) => (wrong.includes(fact) ? said[i].split("\n") : [])),
+  ];
+  const left = withoutRemoved(answers, gone);
+  const stays = facts.map((_, i) => !said[i].split("\n").some((sentence) => gone.includes(sentence)));
+  return {
+    left,
+    told: {
+      facts: facts.filter((_, i) => stays[i]),
+      said: said.filter((_, i) => stays[i]),
+      phrases: ownPhrases(phrases, left),
+    },
+    removed: gone,
+  };
+}
+
+export async function correctProfile(
+  userId: string | null,
+  languageName: string,
+  profile: Profile,
+  answers: Answer[],
+  wrong: string[],
+): Promise<Profile> {
+  const { left, told, removed } = takeOut(profile, answers, wrong);
+  return profileFrom(userId, languageName, left, told, removed);
 }

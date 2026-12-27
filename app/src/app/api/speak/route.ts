@@ -1,11 +1,43 @@
+import { lessonParts } from "@/lib/hear-lesson";
 import { HttpError, handle } from "@/lib/http";
 import { openQuestion, type Answer } from "@/lib/interview";
-import { languages } from "@/lib/languages";
+import { languages, type LanguageCode } from "@/lib/languages";
+import type { Lesson } from "@/lib/prompts/lesson";
 import { speak } from "@/lib/sarvam";
 import { createClient } from "@/lib/supabase/server";
 
 const ANSWER_COLUMNS =
   "n, round, topic, level, question, answer, notes, skipped, depth, follows";
+
+// One part of the lesson, and how many there are, so that the page can ask for the next one.
+async function speakLesson(userId: string, day: unknown, part: unknown) {
+  if (!/^[1-9]\d{0,5}$/.test(String(day)) || !Number.isSafeInteger(part)) {
+    throw new HttpError(400);
+  }
+  const supabase = await createClient();
+  const [{ data: row, error }, { data: profile, error: profileError }] = await Promise.all([
+    supabase.from("days").select("lesson").eq("user_id", userId).eq("day_number", day).maybeSingle(),
+    supabase.from("profiles").select("language").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (error) throw error;
+  if (profileError) throw profileError;
+  const lesson = row?.lesson as Lesson | null | undefined;
+  if (!lesson) {
+    throw new HttpError(409);
+  }
+  const parts = lessonParts(lesson);
+  const text = parts[part as number];
+  if (text === undefined) {
+    throw new HttpError(400);
+  }
+  const audio = await speak(
+    userId,
+    text,
+    lesson.language ?? (profile?.language as LanguageCode),
+    process.env.EXPRESSIVE_TTS_MODEL,
+  );
+  return { audio: audio.toString("base64"), parts: parts.length };
+}
 
 export async function POST(request: Request) {
   return handle(async (userId) => {
@@ -14,6 +46,11 @@ export async function POST(request: Request) {
       body = await request.json();
     } catch {
       throw new HttpError(400);
+    }
+
+    if (typeof body === "object" && body !== null && "day" in body) {
+      const { day, part } = body as { day: unknown; part?: unknown };
+      return speakLesson(userId, day, part);
     }
 
     const rawN =

@@ -17,12 +17,30 @@ function getClient(): SarvamAIClient {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// All visitors share 60 calls a minute, so a call may have to wait for a free place.
+async function whenFree<T>(call: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await call();
+    } catch (err) {
+      const busy =
+        err instanceof SarvamAIError && (err.statusCode === 429 || err.statusCode === 503);
+      if (!busy || attempt === 5) throw err;
+      await sleep(5_000);
+    }
+  }
+}
+
 const TEXT_RUPEES = 0.15;
 // A text takes 1 to 10 seconds, but about one call in some hundreds never comes back.
 const TEXT_TIMEOUT_S = 25;
+// Parts of a lesson took 3 to 4 seconds with the new voices. After this time the other voice reads it.
+const NEW_VOICE_TIMEOUT_S = 20;
 const VOICE_RUPEES_PER_SECOND = 0.01;
 const DOC_POLL_MS = 5_000;
-const DOC_TIMEOUT_MS = 4 * 60 * 1_000;
+// 25 pages took 4 seconds. The page waits 90 seconds for the feedback.
+const DOC_TIMEOUT_MS = 60 * 1_000;
+const PAGE_RUPEES = 0.5;
 
 type Shape = {
   type?: string;
@@ -134,20 +152,13 @@ export async function judge(
   questions: Record<string, SarvamAI.SystemOneQuestion>,
 ): Promise<Record<string, SarvamAI.SystemOneAnswer>> {
   if (userId !== null) await spend(userId, "decide", PRISM_RUPEES);
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const res = await getClient().decisions.create({ model: "sarvam-prism", state, questions });
-      if (userId !== null) {
-        await spendMore(userId, "decide", (res.usage.input_tokens * 4) / 1_000_000 - PRISM_RUPEES);
-      }
-      return res.answers;
-    } catch (err) {
-      const busy =
-        err instanceof SarvamAIError && (err.statusCode === 429 || err.statusCode === 503);
-      if (!busy || attempt === 5) throw err;
-      await sleep(5_000);
-    }
+  const res = await whenFree(() =>
+    getClient().decisions.create({ model: "sarvam-prism", state, questions }),
+  );
+  if (userId !== null) {
+    await spendMore(userId, "decide", (res.usage.input_tokens * 4) / 1_000_000 - PRISM_RUPEES);
   }
+  return res.answers;
 }
 
 // Gives the score of each question.
@@ -183,19 +194,22 @@ export async function seeImage(
 ): Promise<string> {
   const dataUrl = `data:${mimeType};base64,${Buffer.from(bytes).toString("base64")}`;
   if (userId !== null) await spend(userId, "image", 0.15);
-  const res = await getClient().chat.completionsV2({
-    model: "glm5.3-flash",
-    max_tokens: 500,
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "text", text: question },
-          { type: "image_url", image_url: { url: dataUrl } },
-        ],
-      },
-    ],
-  });
+  const res = await whenFree(() =>
+    getClient().chat.completionsV2({
+      model: "glm5.3-flash",
+      // Enough for a photo of a whole page with handwriting.
+      max_tokens: 1500,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: question },
+            { type: "image_url", image_url: { url: dataUrl } },
+          ],
+        },
+      ],
+    }),
+  );
   return res.choices[0]?.message.content ?? "";
 }
 
@@ -203,19 +217,22 @@ export async function readDocument(
   userId: string | null,
   bytes: Uint8Array,
   filename: string,
+  pages: number,
 ): Promise<string> {
   const c = getClient();
-  if (userId !== null) await spend(userId, "document", 10);
-  const { job_id } = await c.docAi.parse({
-    file: [{ data: Buffer.from(bytes), filename }],
-    output_format: "json",
-  });
+  if (userId !== null) await spend(userId, "document", pages * PAGE_RUPEES);
+  const { job_id } = await whenFree(() =>
+    c.docAi.parse({
+      file: [{ data: Buffer.from(bytes), filename }],
+      output_format: "json",
+    }),
+  );
 
   const deadline = Date.now() + DOC_TIMEOUT_MS;
   let completed = false;
   while (Date.now() < deadline) {
     await sleep(DOC_POLL_MS);
-    const job = await c.docAi.getStatus(job_id);
+    const job = await whenFree(() => c.docAi.getStatus(job_id));
     if (job.status === "completed" || job.status === "partially_completed") {
       completed = true;
       break;
@@ -225,10 +242,10 @@ export async function readDocument(
     }
   }
   if (!completed) {
-    throw new Error(`Document job ${job_id} timed out after 4 minutes`);
+    throw new Error(`Document job ${job_id} timed out`);
   }
 
-  const results = await c.docAi.getResults(job_id, { format: "json" });
+  const results = await whenFree(() => c.docAi.getResults(job_id, { format: "json" }));
   if (results.type !== "digitise") {
     throw new Error(`Unexpected document result type: ${results.type}`);
   }
@@ -257,11 +274,13 @@ export async function transcribe(
   seconds: number,
 ): Promise<string> {
   if (userId !== null) await spend(userId, "transcribe", seconds * VOICE_RUPEES_PER_SECOND);
-  const res = await getClient().dictate.transcribe({
-    file,
-    language_code: "auto",
-    mode: "codemix",
-  });
+  const res = await whenFree(() =>
+    getClient().dictate.transcribe({
+      file,
+      language_code: "auto",
+      mode: "codemix",
+    }),
+  );
   // seconds is a guess from the size of the file. A strongly compressed file is much longer.
   if (userId !== null) {
     await spendMore(userId, "transcribe", (res.usage.audio_duration_s - seconds) * VOICE_RUPEES_PER_SECOND);
@@ -273,6 +292,7 @@ export async function speak(
   userId: string | null,
   text: string,
   code: LanguageCode,
+  newVoice?: string,
 ): Promise<Buffer> {
   if (text.length > 2500) {
     throw new Error("Text exceeds 2,500 characters");
@@ -282,18 +302,32 @@ export async function speak(
     throw new Error(`Unknown language code: ${code}`);
   }
   if (userId !== null) await spend(userId, "speak", text.length * 0.002);
-  const res = await getClient().textToSpeech.convert({
-    text,
-    language_code: code,
-    model: "bulbul:v4-flash",
-    // Malayalam and Odia voices work at runtime but are not listed in sarvamai@1.1.25 types.
-    speaker: lang.voice as SarvamAI.TextToSpeechSpeaker,
-    output_audio_codec: "mp3",
-  });
-  if (!res.audios[0]) {
-    throw new Error("No audio returned");
+  const say = async (model: string, timeoutInSeconds?: number) => {
+    const res = await getClient().textToSpeech.convert(
+      {
+        text,
+        language_code: code,
+        model: model as SarvamAI.TextToSpeechModel,
+        // Malayalam and Odia voices work at runtime but are not listed in sarvamai@1.1.25 types.
+        speaker: lang.voice as SarvamAI.TextToSpeechSpeaker,
+        output_audio_codec: "mp3",
+      },
+      { timeoutInSeconds },
+    );
+    if (!res.audios[0]) {
+      throw new Error("No audio returned");
+    }
+    return Buffer.from(res.audios[0], "base64");
+  };
+  if (newVoice) {
+    try {
+      return await say(newVoice, NEW_VOICE_TIMEOUT_S);
+    } catch (error) {
+      // Malayalam and Odia do not have it yet. The message of the error can hold the name of the model, which is not public.
+      console.error("The new voice failed", code, error instanceof SarvamAIError ? error.statusCode : "");
+    }
   }
-  return Buffer.from(res.audios[0], "base64");
+  return whenFree(() => say("bulbul:v4-flash"));
 }
 
 export async function speakAs(

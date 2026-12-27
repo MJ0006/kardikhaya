@@ -16,6 +16,12 @@ export const languages = [
 
 export type LanguageCode = (typeof languages)[number]["code"];
 
+// Does this text have letters of its own language? Always so for English.
+export function hasOwnLetters(languageName: string, text: string): boolean {
+  const own = languages.find((l) => l.name === languageName)?.letters;
+  return !own || new RegExp(`[${own}]`).test(text);
+}
+
 // Are there letters of another Indian language in this text?
 export function hasOtherLetters(languageName: string, text: string): boolean {
   const own = languages.find((l) => l.name === languageName)?.letters;

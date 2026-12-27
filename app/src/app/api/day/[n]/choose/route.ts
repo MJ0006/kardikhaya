@@ -1,7 +1,7 @@
 import { ideaList, isAccepted } from "@/lib/days";
-import { HttpError, handle } from "@/lib/http";
+import { clean, HttpError, handle } from "@/lib/http";
 import { languages } from "@/lib/languages";
-import { makeLesson, makeOwnTopic } from "@/lib/make-day";
+import { isInOldLanguage, makeLesson, makeOwnTopic, renameTopic } from "@/lib/make-day";
 import { nextStep, type Feedback } from "@/lib/prompts/feedback";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { Lesson } from "@/lib/prompts/lesson";
@@ -44,7 +44,7 @@ export async function POST(
     if (typeof rawTitle !== "string") {
       throw new HttpError(400);
     }
-    const title = rawTitle.trim();
+    const title = clean(rawTitle);
     if (title.length === 0 || title.length > MAX_TITLE) {
       throw new HttpError(400);
     }
@@ -95,8 +95,10 @@ export async function POST(
     const admin = createAdminClient();
 
     let topic = day.topic;
+    let isOld = Boolean(oldLanguage);
     if (!topic) {
       const match = ideaList(days).find((idea) => idea.title === title);
+      isOld = match !== undefined && isInOldLanguage(lang.name, match);
       const chosen =
         match ?? (await makeOwnTopic(userId, lang.name, profile, map, title));
 
@@ -123,17 +125,21 @@ export async function POST(
 
     const previousDay = days.find((d) => d.day_number === n - 1);
 
-    const { lesson, resources } = await makeLesson(
-      userId,
-      lang.name,
-      topic,
-      profile,
-      nextStep(previousDay?.feedback),
-    );
+    const chosen = topic;
+    const [{ lesson, resources }, named] = await Promise.all([
+      makeLesson(userId, lang.name, chosen, profile, nextStep(previousDay?.feedback)),
+      isOld
+        ? renameTopic(userId, lang.name, chosen).catch((error) => {
+            // An old title is better than no lesson.
+            console.error(error);
+            return chosen;
+          })
+        : chosen,
+    ]);
 
     const save = admin
       .from("days")
-      .update({ lesson: { ...lesson, language: lang.code }, resources })
+      .update({ topic: named, lesson: { ...lesson, language: lang.code }, resources })
       .eq("user_id", userId)
       .eq("day_number", n);
     // With two tabs at once the first lesson counts.

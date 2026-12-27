@@ -12,6 +12,9 @@ export class HttpError extends Error {
   }
 }
 
+// For every text that people send. The database refuses a zero sign and half an emoji, so their work could never be saved.
+export const clean = (text: string) => text.replaceAll("\0", "").toWellFormed().trim();
+
 export async function handle(
   work: (userId: string) => Promise<unknown>,
 ): Promise<Response> {

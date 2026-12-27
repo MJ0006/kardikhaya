@@ -1,6 +1,7 @@
 import { judgeWork, readWork, writeFeedback } from "@/lib/check-work";
 import { isAccepted } from "@/lib/days";
-import { HttpError, handle } from "@/lib/http";
+import { isPhoto, MAX_DOCUMENTS, MAX_PHOTOS, type SentFile } from "@/lib/file-types";
+import { clean, HttpError, handle } from "@/lib/http";
 import { languages } from "@/lib/languages";
 import type { Feedback } from "@/lib/prompts/feedback";
 import type { Topic } from "@/lib/prompts/ideas";
@@ -12,12 +13,13 @@ export const maxDuration = 300;
 
 const MAX_WORK = 100_000;
 const MAX_FIELD = 500;
+const MAX_NAME = 200;
 
 // A missing, empty or blank field is null.
 function readText(value: unknown, most: number): string | null {
   if (value === undefined || value === null) return null;
   if (typeof value !== "string") throw new HttpError(400);
-  const text = value.trim();
+  const text = clean(value);
   if (text.length > most) throw new HttpError(400);
   return text === "" ? null : text;
 }
@@ -28,6 +30,33 @@ function readLink(value: unknown): string | null {
   const url = URL.parse(link);
   if (!url || !["http:", "https:"].includes(url.protocol)) throw new HttpError(400);
   return url.href;
+}
+
+// Only files that were uploaded for this day. What was read in one of them before is kept.
+function readFiles(value: unknown, folder: string, before: SentFile[]): SentFile[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw new HttpError(400);
+  const files = value.map((item: unknown): SentFile => {
+    const { path, name } = (item ?? {}) as Record<string, unknown>;
+    if (
+      typeof path !== "string" ||
+      !path.startsWith(folder) ||
+      !/^[0-9a-f-]{36}\.(jpg|png|pdf|docx)$/.test(path.slice(folder.length))
+    ) {
+      throw new HttpError(400);
+    }
+    const text = before.find((file) => file.path === path)?.text;
+    return { path, name: readText(name, MAX_NAME) ?? "file", ...(text && { text }) };
+  });
+  const photos = files.filter((file) => isPhoto(file.path)).length;
+  if (
+    photos > MAX_PHOTOS ||
+    files.length - photos > MAX_DOCUMENTS ||
+    new Set(files.map((file) => file.path)).size < files.length
+  ) {
+    throw new HttpError(400);
+  }
+  return files;
 }
 
 export async function POST(
@@ -50,7 +79,8 @@ export async function POST(
     };
     // The work that the page knows. Without it, a second device could replace work without a word.
     const seen = readText(record.seen, MAX_FIELD);
-    if (work.submission === null && work.link === null) {
+    const hasFiles = Array.isArray(record.files) && record.files.length > 0;
+    if (work.submission === null && work.link === null && !hasFiles) {
       throw new HttpError(400);
     }
 
@@ -60,7 +90,7 @@ export async function POST(
         supabase.from("profiles").select("language").eq("user_id", userId).maybeSingle(),
         supabase
           .from("days")
-          .select("topic, lesson, feedback")
+          .select("topic, lesson, feedback, files")
           .eq("user_id", userId)
           .eq("day_number", n)
           .maybeSingle(),
@@ -79,13 +109,15 @@ export async function POST(
       throw new Error(`Unknown language code: ${code}`);
     }
 
+    const files = readFiles(record.files, `${userId}/${n}/`, (day.files ?? []) as SentFile[]);
+
     // Saved before any paid call.
     const sent = new Date().toISOString();
     const waiting: Feedback = { sent, applied: "waiting" };
     const admin = createAdminClient();
     const save = admin
       .from("days")
-      .update({ ...work, evidence: null, feedback: waiting })
+      .update({ ...work, files, evidence: null, feedback: waiting })
       .eq("user_id", userId)
       .eq("day_number", n);
     const { data: saved, error: saveError } = await (
@@ -98,12 +130,22 @@ export async function POST(
       throw new HttpError(409);
     }
 
-    const { evidence, unread } = await readWork(
+    const read = await readWork(
       userId,
       lang.name,
       work.own_task ?? lesson.task,
-      work,
+      { ...work, files },
     );
+    const { evidence } = read;
+    // Kept at once, so that a second try does not read and pay the files again. Only for the work it was read from.
+    const { error: evidenceError } = await admin
+      .from("days")
+      .update({ evidence, files: read.files })
+      .eq("user_id", userId)
+      .eq("day_number", n)
+      .eq("feedback->>sent", sent);
+    if (evidenceError) throw evidenceError;
+
     let feedback: Feedback = { sent, applied: "no" };
     if (evidence !== null) {
       const judged = await judgeWork(userId, topic, lesson, work.own_task, evidence);
@@ -121,12 +163,13 @@ export async function POST(
         )),
       };
     }
-    if (unread) feedback.unread = true;
+    if (read.unread) feedback.unread = true;
+    if (read.unread_file) feedback.unread_file = true;
 
     // Only for the work it was written for.
     const { error: feedbackError } = await admin
       .from("days")
-      .update({ evidence, feedback })
+      .update({ feedback })
       .eq("user_id", userId)
       .eq("day_number", n)
       .eq("feedback->>sent", sent);

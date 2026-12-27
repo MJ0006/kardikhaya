@@ -1,4 +1,4 @@
-import { HttpError, handle } from "@/lib/http";
+import { clean, HttpError, handle } from "@/lib/http";
 import { next, openQuestion, type Answer } from "@/lib/interview";
 import { languages } from "@/lib/languages";
 import { LONG_ANSWER, condense } from "@/lib/notes";
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     let skip = false;
     // What the page tried to save before, when that failed.
     const earlier =
-      typeof record.earlier === "string" ? record.earlier.trim() : null;
+      typeof record.earlier === "string" ? clean(record.earlier) : null;
 
     if (!hasN) {
       if (hasAnswer || hasSkip) {
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
         if (typeof record.answer !== "string") {
           throw new HttpError(400);
         }
-        const trimmed = record.answer.trim();
+        const trimmed = clean(record.answer);
         if (trimmed.length === 0 || trimmed.length > MAX_ANSWER) {
           throw new HttpError(400);
         }

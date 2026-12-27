@@ -8,9 +8,12 @@ import {
   mapSchema,
   ownPhrases,
   sentencesOf,
+  withEdits,
+  withoutRemoved,
+  type Profile,
   type RawProfile,
 } from "./prompts/profile";
-import { toProfile, worksOf } from "./make-profile";
+import { takeOut, toProfile, worksOf } from "./make-profile";
 
 it("keeps only what the person really said, once", () => {
   const answers = [
@@ -123,4 +126,42 @@ it("allows only English letters for whoever chose English", () => {
   expect(pattern.test("What do you do on Sundays? It\u2019s \u20b9500.")).toBe(true);
   expect(pattern.test("మీరు ఏమి చేస్తారు?")).toBe(false);
   expect(textIn("Telugu")).toEqual({ type: "string" });
+});
+
+const told = [
+  { n: 1, answer: "I am Meena from Shillong. Pricing!\nMy hands shake when I say it. I sold 3 paintings. OK.", notes: null },
+  { n: 2, answer: "I taught for 31 years at a school.", notes: null },
+  { n: 3, answer: "a long text", notes: "I sold 3 paintings. OK. I teach 6 children on Sundays." },
+] as Answer[];
+
+it("leaves a sentence out for good, however often the profile is made again", () => {
+  const all = told.flatMap((a) => sentencesOf(a.notes ?? a.answer ?? ""));
+  for (const gone of all) {
+    const left = withoutRemoved(told, [gone]);
+    const rest = left.flatMap((a) => sentencesOf(a.notes ?? a.answer ?? ""));
+    expect(rest).toEqual(all.filter((said) => said !== gone));
+    expect(withoutRemoved(left, [gone])).toEqual(left);
+  }
+  expect(withoutRemoved(told, [])).toEqual(told);
+});
+
+it("takes out a wrong fact and keeps the others word for word", () => {
+  const [name, price] = sentencesOf(told[0].answer!);
+  const profile = {
+    facts: ["You are Meena.", "You are afraid of prices.", "You taught."],
+    said: [name, `${price}\nI sold 3 paintings.`, "I taught for 31 years at a school."],
+    phrases: ["My hands shake", "I taught for 31 years"],
+    removed: ["An older one."],
+  } as Profile;
+  const { left, told: stays, removed } = takeOut(profile, told, ["You are afraid of prices."]);
+  expect(removed).toEqual(["An older one.", price, "I sold 3 paintings."]);
+  expect(stays).toEqual({
+    facts: ["You are Meena.", "You taught."],
+    said: [name, "I taught for 31 years at a school."],
+    phrases: ["I taught for 31 years"],
+  });
+  expect(JSON.stringify(left)).not.toContain("hands shake");
+  // What was taken out must not reach the model.
+  const shown = JSON.stringify(withEdits(profile, { skill_edit: null, goal_edit: null }));
+  expect(shown).not.toMatch(/older one|hands shake when/);
 });

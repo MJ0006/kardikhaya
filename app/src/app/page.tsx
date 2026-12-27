@@ -133,6 +133,13 @@ export default function Home({ searchParams }: PageProps<"/">) {
           </p>
         </header>
 
+        <Link
+          href="/sample"
+          className="inline-flex min-h-11 items-center self-start text-base font-semibold text-foreground underline underline-offset-4 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {en.sampleOpen}
+        </Link>
+
         <Suspense
           fallback={
             <div

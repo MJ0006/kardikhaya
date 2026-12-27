@@ -85,7 +85,7 @@ async function main() {
     "readDocument",
     async () => {
       const bytes = await readFile(path.join(__dirname, "samples", "check.pdf"));
-      return readDocument(null, bytes, "check.pdf");
+      return readDocument(null, bytes, "check.pdf", 1);
     },
     (text) => text,
   );

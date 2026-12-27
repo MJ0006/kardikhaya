@@ -1,5 +1,7 @@
 import { inEnglish } from "./in-english";
+import { hasOtherLetters, hasOwnLetters } from "./languages";
 import { misusesNumbers, pagesFor, pickIdeas, type Page } from "./pick";
+import { system } from "./prompts/common";
 import {
   ideasMessages,
   ideasSchema,
@@ -109,6 +111,47 @@ async function topicFrom(
     why_you: "",
     about: { name: wish, for_whom: profile.first_name || "you", experience: "" },
   };
+}
+
+// Is this idea, which the app wrote, from before a change of language? Hindi and Marathi look the same here.
+export const isInOldLanguage = (languageName: string, { title }: Topic) =>
+  hasOtherLetters(languageName, title) || !hasOwnLetters(languageName, title);
+
+// The title and what they learn, in the language that they chose now. The page shows the first, and the feedback reads both.
+export async function renameTopic(
+  userId: string | null,
+  languageName: string,
+  topic: Topic,
+): Promise<Topic> {
+  const { title, learn } = topic;
+  const first_title = topic.first_title ?? title;
+  const english = await inEnglish(userId, languageName, { title, learn });
+  if (languageName === "English") return { ...topic, ...english, first_title };
+  const text = { type: "string" };
+  const now = await askJson<{ title: string; learn: string }>(
+    userId,
+    "title",
+    {
+      type: "object",
+      properties: { title: text, learn: text },
+      required: ["title", "learn"],
+      additionalProperties: false,
+    },
+    [
+      system(languageName),
+      {
+        role: "user",
+        content: `<lesson>
+${JSON.stringify(english)}
+</lesson>
+
+Say the same in ${languageName}:
+- title: the title of this lesson, as short as in <lesson>.
+- learn: what one learns in it, as short as in <lesson>.`,
+      },
+    ],
+  );
+  return { ...topic, ...now, first_title };
 }
 
 // A lesson about a price is written again when its sum is wrong. After the fourth time, or when the check itself fails, the lesson counts as it is.

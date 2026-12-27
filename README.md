@@ -7,10 +7,11 @@ to learn and one task to apply it, checks the work you did, and helps you share 
 
 **Try it:** https://kardikhaya.vercel.app
 
-> **Status, 26 December 2026:** day 2 of 5 at the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), track "Learn a New Skill".
+> **Status, 27 December 2026:** day 3 of 5 at the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), track "Learn a New Skill".
 >
-> - **Online:** the start page, Google sign-in, 11 languages to choose from, free credits, the whole interview (questions read aloud, answers by voice or by typing), your profile with a brand map, and new ideas every day: choose one or type your own topic, and get a short lesson with one task and real links.
-> - **Next:** hand in your work and get feedback on it.
+> - **Online:** the start page, Google sign-in, 11 languages to choose from, free credits, the whole interview (questions read aloud, answers by voice or by typing), your profile with a brand map, and new ideas every day: choose one or type your own topic, and get a short lesson with one task and real links. You can hear the lesson, hand in your work as text, voice, a link, photos, a PDF or a Word file, and get feedback that the next day builds on. A fact about you that is not right can be taken out.
+> - **Without signing in:** [a finished example](https://kardikhaya.vercel.app/sample).
+> - **Next:** posts and scripts from finished work, and the voice coach.
 
 ## Why
 
@@ -32,12 +33,12 @@ The next topic builds on the feedback from the last one.
 
 | Product | Job | State |
 |---|---|---|
-| Sarvam 105B | interview questions, brand map, ideas, lessons, feedback, posts | interview questions, brand map, ideas and lessons online |
+| Sarvam 105B | interview questions, brand map, ideas, lessons, feedback, posts | everything but the posts online |
 | Dictate | spoken answers into clean text | online |
-| Sarvam Prism | how deep an answer goes, and whether the task was really applied | first part online |
-| Bulbul | reads questions and lessons aloud | questions online |
-| Document AI | reads submitted documents | connected and tested |
-| Token Factory | looks at submitted photos | connected and tested |
+| Sarvam Prism | how deep an answer goes, and whether the task was really applied | online |
+| Bulbul | reads questions and lessons aloud | online |
+| Document AI | reads submitted documents | online |
+| Token Factory | looks at submitted photos | online |
 | Content Studio | voice-over in your own voice, only with your consent | connected and tested |
 | Mayura | buttons and menus in 11 languages | connected and tested |
 | Voice Agents | the coach | planned |

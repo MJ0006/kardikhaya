@@ -16,6 +16,7 @@ import {
 import type { Lesson } from "../src/lib/prompts/lesson";
 import {
   mapMessages,
+  withEdits,
   mapSchema,
   type BrandMap,
   type Profile,
@@ -348,8 +349,9 @@ async function main() {
   }
 
   const answered = data.answers.filter((a) => a.answer !== null);
-  const profile = await timed("profile", () =>
-    makeProfile(null, languageName, answered),
+  const profile = withEdits(
+    await timed("profile", () => makeProfile(null, languageName, answered)),
+    { skill_edit: null, goal_edit: null },
   );
   const map = await timed("map", () =>
     askJson<BrandMap>(

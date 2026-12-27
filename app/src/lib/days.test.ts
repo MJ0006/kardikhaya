@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ideaList, isAccepted, verdict } from "./days";
+import { ideaList, isAccepted, verdict, withoutFacts } from "./days";
 import { hasOtherLetters } from "./languages";
 import { threeBest } from "./pick";
 import { withProject, type Idea, type Topic } from "./prompts/ideas";
@@ -115,6 +115,13 @@ describe("ideaList", () => {
       { title: "Epsilon" },
     ]);
   });
+
+  it("does not bring back an idea whose title was changed with the language", () => {
+    const topic = { title: "एक कीमत", first_title: "One price" };
+    expect(ideaList([{ day_number: 1, topic, ideas: [{ title: "One price" }, { title: "Beta" }] }])).toEqual([
+      { title: "Beta" },
+    ]);
+  });
 });
 
 describe("withProject", () => {
@@ -148,4 +155,21 @@ describe("threeBest", () => {
     expect(threeBest(ideas, scores)).toEqual(["first", "second", "third"]);
     expect(threeBest(ideas.slice(0, 4), scores)).toEqual(["first", "task", "failed"]);
   });
+});
+
+it("takes wrong facts out of the ideas that were kept", () => {
+  const idea = (title: string, gap: string, experience: string) =>
+    ({ title, gap, about: { name: "Paintings", for_whom: "buyers", experience } }) as Topic;
+  const good = "You sold 3 paintings.";
+  const wrong = "You run a gallery.";
+  const { ideas, topic } = withoutFacts(
+    {
+      ideas: [idea("a", good, `${good} ${wrong} You paint.`), idea("b", wrong, good)],
+      topic: idea("c", good, wrong),
+    },
+    [wrong],
+  );
+  expect(ideas).toEqual([idea("a", good, `${good} You paint.`)]);
+  expect(topic?.about.experience).toBe("");
+  expect(withoutFacts({ ideas: null, topic: null }, [wrong])).toEqual({ ideas: null, topic: null });
 });

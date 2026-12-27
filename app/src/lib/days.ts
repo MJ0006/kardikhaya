@@ -1,3 +1,5 @@
+import type { Topic } from "./prompts/ideas";
+
 export type Applied = "no" | "partly" | "yes";
 
 // "waiting" means that the work was sent and has no feedback yet.
@@ -13,16 +15,32 @@ export function verdict(did: number, partly: number, yes: number): Applied {
   return yes >= partly ? "yes" : "partly";
 }
 
+// Ideas and topics keep a copy of their project, with the facts in it. An idea that works on a wrong fact goes, and the others lose the wrong part of their copy.
+export function withoutFacts(
+  { ideas, topic }: { ideas: Topic[] | null; topic: Topic | null },
+  wrong: string[],
+): { ideas: Topic[] | null; topic: Topic | null } {
+  const clean = (idea: Topic): Topic => {
+    const experience = wrong.reduce((text, fact) => text.replace(fact, ""), idea.about.experience);
+    return { ...idea, about: { ...idea.about, experience: experience.replace(/ {2,}/g, " ").trim() } };
+  };
+  return {
+    ideas: ideas && ideas.filter((idea) => !wrong.includes(idea.gap)).map(clean),
+    topic: topic && clean(topic),
+  };
+}
+
 export function ideaList<T extends { title: string }>(
   days: {
     day_number: number;
     ideas?: T[] | null;
-    topic?: { title: string } | null;
+    topic?: { title: string; first_title?: string } | null;
   }[],
 ): T[] {
   const used = new Set<string>();
   for (const day of days) {
     if (day.topic?.title) used.add(day.topic.title);
+    if (day.topic?.first_title) used.add(day.topic.first_title);
   }
 
   const sorted = [...days].sort((a, b) => b.day_number - a.day_number);

@@ -1,4 +1,4 @@
-import { HttpError, handle } from "@/lib/http";
+import { clean, HttpError, handle } from "@/lib/http";
 import { basicsDone, type Answer } from "@/lib/interview";
 import { languages } from "@/lib/languages";
 import { makeProfile } from "@/lib/make-profile";
@@ -7,6 +7,7 @@ import {
   mapSchema,
   withEdits,
   type BrandMap,
+  type Profile,
 } from "@/lib/prompts/profile";
 import { askJson } from "@/lib/sarvam";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -54,7 +55,8 @@ export async function POST() {
       throw new Error(`Unknown language code: ${row.language}`);
     }
 
-    const profile = await makeProfile(userId, lang.name, answers);
+    const before = row.profile as Profile | null;
+    const profile = await makeProfile(userId, lang.name, answers, before?.removed);
 
     const map = await askJson<BrandMap>(
       userId,
@@ -64,13 +66,17 @@ export async function POST() {
     );
 
     const admin = createAdminClient();
-    const { error: updateError } = await admin
+    const save = admin
       .from("profiles")
       .update({ profile, map, built_from: used })
       .eq("user_id", userId)
       // Whoever changed the language in the meantime gets a new profile in that language.
       .eq("language", row.language)
       .lt("built_from", used);
+    // Whoever took a fact out in the meantime would get it back.
+    const { error: updateError } = await (before?.made
+      ? save.eq("profile->>made", before.made)
+      : save);
     if (updateError) throw updateError;
 
     return { ok: true };
@@ -102,7 +108,7 @@ export async function PATCH(request: Request) {
       if (typeof record.skill !== "string") {
         throw new HttpError(400);
       }
-      const trimmed = record.skill.trim();
+      const trimmed = clean(record.skill);
       if (trimmed.length > MAX_EDIT) {
         throw new HttpError(400);
       }
@@ -112,7 +118,7 @@ export async function PATCH(request: Request) {
       if (typeof record.goal !== "string") {
         throw new HttpError(400);
       }
-      const trimmed = record.goal.trim();
+      const trimmed = clean(record.goal);
       if (trimmed.length > MAX_EDIT) {
         throw new HttpError(400);
       }

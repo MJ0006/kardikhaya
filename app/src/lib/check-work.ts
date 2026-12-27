@@ -1,8 +1,11 @@
 import { verdict } from "./days";
+import { isPhoto, type SentFile } from "./file-types";
+import { hasOtherLetters } from "./languages";
 import { condense } from "./notes";
 import {
   feedbackMessages,
   feedbackSchema,
+  PHOTO_HEAD,
   toFeedback,
   type Feedback,
   type Judged,
@@ -10,28 +13,52 @@ import {
 } from "./prompts/feedback";
 import type { Topic } from "./prompts/ideas";
 import type { Lesson } from "./prompts/lesson";
+import { readFile } from "./read-file";
 import { askJson, judge } from "./sarvam";
 import { readPage } from "./treg";
 
-export type Work = { submission: string | null; link: string | null; own_task: string | null };
+export type Work = {
+  submission: string | null;
+  link: string | null;
+  own_task: string | null;
+  files: SentFile[];
+};
 
 const PAGE_LENGTH = 3_000;
+// An emoji that is cut in half is a text that the database refuses.
+const firstPart = (text: string) => text.slice(0, PAGE_LENGTH).toWellFormed();
 
-// Everything they sent, as one text. null when there is nothing that we can read.
+// Everything they sent, as one text. null when there is nothing that we can read. A file that was read before is not read and paid again.
 export async function readWork(
-  userId: string | null,
+  userId: string,
   languageName: string,
   task: string,
-  { submission, link }: Work,
-): Promise<{ evidence: string | null; unread: boolean }> {
-  const [notes, page] = await Promise.all([
+  { submission, link, files }: Work,
+): Promise<{ evidence: string | null; files: SentFile[]; unread: boolean; unread_file: boolean }> {
+  const [notes, page, read] = await Promise.all([
     submission ? condense(userId, submission, task, languageName) : null,
     link ? readPage(userId, link) : null,
+    Promise.all(
+      files.map(async (file) => {
+        const text = file.text ?? (await readFile(userId, file));
+        // It is kept with the day, and one Word file had 560,000 characters.
+        return { ...file, text: text && firstPart(text) };
+      }),
+    ),
   ]);
-  const parts = [notes ?? submission, page && `Web page ${link}:\n${page.slice(0, PAGE_LENGTH)}`];
+  const parts = [
+    notes ?? submission,
+    page && `Web page ${link}:\n${firstPart(page)}`,
+    ...read.map(
+      ({ path, name, text }) =>
+        text && `${isPhoto(path) ? PHOTO_HEAD : `Document ${name}:`}\n${text}`,
+    ),
+  ];
   return {
     evidence: parts.filter(Boolean).join("\n\n") || null,
+    files: read,
     unread: link !== null && page === null,
+    unread_file: read.some((file) => file.text === null),
   };
 }
 
@@ -140,13 +167,19 @@ export async function writeFeedback(
         feedbackMessages(languageName, topic, lesson, ownTask, evidence, judged),
       ),
     );
+  const task = ownTask ?? lesson.task;
+  const faultsOf = async (feedback: Awaited<ReturnType<typeof write>>) => {
+    // Hindi in an English answer. A sentence that they wrote may have other letters.
+    const own = Object.values(feedback).join(" ").replace(/“[^”]*”/g, "");
+    if (hasOtherLetters(languageName, own)) return FAULTS.length;
+    return faultsIn(userId, task, evidence, feedback);
+  };
   let best = await write();
   try {
-    const task = ownTask ?? lesson.task;
-    let faults = await faultsIn(userId, task, evidence, best);
+    let faults = await faultsOf(best);
     for (let again = 0; again < 2 && faults >= FAULTY; again++) {
       const next = await write();
-      const nextFaults = await faultsIn(userId, task, evidence, next);
+      const nextFaults = await faultsOf(next);
       if (nextFaults < faults) [best, faults] = [next, nextFaults];
     }
   } catch (error) {

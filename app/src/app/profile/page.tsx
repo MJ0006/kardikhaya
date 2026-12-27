@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BuildProfile } from "@/components/BuildProfile";
 import { EditProfile } from "@/components/EditProfile";
+import { FactList } from "@/components/FactList";
+import { MapView } from "@/components/MapView";
 import { StartDay } from "@/components/StartDay";
 import { ideaList, isAccepted, type Applied } from "@/lib/days";
 import { basicsDone, next, type Answer } from "@/lib/interview";
@@ -207,96 +209,26 @@ async function ProfileSession() {
       )}
 
       {map !== null && (
-        <section className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-5 [&_:is(h3,p,li)]:first-letter:uppercase">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            {en.mapTitle}
-          </h1>
-          <p className="wrap-break-word text-xl font-semibold leading-snug text-foreground sm:text-2xl">
-            {map.one_line}
-          </p>
-
-          <div className="flex flex-col gap-1">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              {en.mapWho}
-            </h2>
-            <p className="wrap-break-word text-base leading-relaxed text-foreground">
-              {map.who_you_help}
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              {en.mapNow}
-            </h2>
-            <p className="wrap-break-word text-base leading-relaxed text-foreground">
-              {map.point_a}
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              {en.mapThen}
-            </h2>
-            <p className="wrap-break-word text-base leading-relaxed text-foreground">
-              {map.point_b}
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              {en.mapTopics}
-            </h2>
-            <div className="flex flex-col gap-3">
-              {map.pillars.map((pillar, index) => (
-                <div
-                  key={`${index}:${pillar.name}`}
-                  className="flex flex-col gap-1.5"
-                >
-                  <h3 className="wrap-break-word text-base font-semibold text-foreground">
-                    {pillar.name}
-                  </h3>
-                  <ul className="list-disc space-y-1 pl-5 text-base leading-relaxed text-muted">
-                    {pillar.subtopics.map((subtopic, subIndex) => (
-                      <li
-                        key={`${subIndex}:${subtopic}`}
-                        className="wrap-break-word"
-                      >
-                        {subtopic}
-                      </li>
-                    ))}
-                  </ul>
-                  <DoneLinks
-                    days={acceptedDays.filter(
-                      (d) =>
-                        Boolean(pillar.name) && d.topic.pillar === pillar.name,
-                    )}
-                  />
-                </div>
-              ))}
-              {otherDays.length > 0 && (
-                <div className="flex flex-col gap-1.5">
-                  <h3 className="text-base font-semibold text-foreground">
-                    {en.mapOther}
-                  </h3>
-                  <DoneLinks days={otherDays} />
-                </div>
+        <MapView
+          map={map}
+          underTopic={(name) => (
+            <DoneLinks
+              days={acceptedDays.filter(
+                (d) => Boolean(name) && d.topic.pillar === name,
               )}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-              {en.mapSteps}
-            </h2>
-            <ol className="list-decimal space-y-1.5 pl-5 text-base leading-relaxed text-foreground">
-              {map.next_steps.map((step, index) => (
-                <li key={`${index}:${step}`} className="wrap-break-word">
-                  {step}
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
+            />
+          )}
+          after={
+            otherDays.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <h3 className="text-base font-semibold text-foreground">
+                  {en.mapOther}
+                </h3>
+                <DoneLinks days={otherDays} />
+              </div>
+            )
+          }
+        />
       )}
 
       {nextRound !== null && (
@@ -377,16 +309,10 @@ async function ProfileSession() {
               <summary className="min-h-11 cursor-pointer px-4 py-2.5 text-sm font-semibold leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                 {en.profileFacts}
               </summary>
-              <ul className="list-disc space-y-1 px-4 pb-4 pl-9 text-base leading-relaxed text-foreground">
-                {profile.facts.map((fact, index) => (
-                  <li
-                    key={`${index}:${fact}`}
-                    className="wrap-break-word first-letter:uppercase"
-                  >
-                    {fact}
-                  </li>
-                ))}
-              </ul>
+              <FactList
+                facts={profile.facts}
+                canChange={!hasNew && Boolean(profile.made)}
+              />
             </details>
           )}
         </section>

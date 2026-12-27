@@ -246,6 +246,8 @@ export function VoiceInput({
 
     const gen = ++genRef.current;
     heardRef.current = false;
+    // Or the microphone hears the lesson that is read aloud.
+    document.querySelectorAll("audio").forEach((audio) => audio.pause());
     setStarting(true);
     setMessage(null);
 

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { feedbackMessages, feedbackSchema, nextStep, tidy, toFeedback, type Judged } from "./prompts/feedback";
+import { feedbackMessages, feedbackSchema, nextStep, PHOTO_HEAD, tidy, toFeedback, type Judged } from "./prompts/feedback";
 import type { Topic } from "./prompts/ideas";
 import type { Lesson } from "./prompts/lesson";
 
@@ -16,6 +16,12 @@ it("writes capital letters and full stops where they are missing", () => {
 it("lets the model quote only sentences that they really wrote", () => {
   const { properties } = feedbackSchema({ applied: "yes", stuck: false }, "I counted the hours twice. I wrote 780 rupees on a paper.");
   expect(properties).toMatchObject({ seen: { enum: ["I counted the hours twice.", "I wrote 780 rupees on a paper."] } });
+});
+
+it("quotes a part when somebody writes without full stops", () => {
+  const work = "i counted the hours and wrote the price ".repeat(20).trim();
+  const { seen } = feedbackSchema({ applied: "yes", stuck: false }, work).properties as { seen: { enum: string[] } };
+  expect(seen.enum.every((part) => part.length <= 200 && work.includes(part))).toBe(true);
 });
 
 it("answers only when somebody asks or is stuck, so that nothing gets made up about empty words", () => {
@@ -35,4 +41,18 @@ it("gives the next day the fix and the next skill, and nothing from work that wa
   expect(nextStep({ sent: "", applied: "yes", ...good })).toBe("No price. Add it. Rates.");
   expect(nextStep({ sent: "", applied: "no", fix: "Pick 1." })).toBeNull();
   expect(nextStep(null)).toBeNull();
+});
+
+it("describes a photo instead of quoting it, and says what it showed when the work is sent back", () => {
+  const photo = `Here it is.\n\n${PHOTO_HEAD}\nPrice 780.`;
+  expect(Object.keys(feedbackSchema({ applied: "yes", stuck: false }, photo).properties)[0]).toBe("shown");
+  expect(Object.keys(feedbackSchema({ applied: "no", stuck: false }, photo).properties)).toEqual(["shown", "first_step", "send"]);
+  expect(toFeedback({ shown: "Your photo shows 780", good: "It is clear.", weak: "a.", better: "b.", next_focus: "c." }).worked).toBe(
+    "Your photo shows 780. It is clear.",
+  );
+});
+
+it("quotes a document without the line above it", () => {
+  const { properties } = feedbackSchema({ applied: "yes", stuck: false }, "Document sheet.pdf:\nI timed myself with the kitchen clock.");
+  expect(properties).toMatchObject({ seen: { enum: ["I timed myself with the kitchen clock."] } });
 });
