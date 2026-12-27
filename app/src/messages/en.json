@@ -142,7 +142,7 @@
   "workSent": "What you sent",
   "feedbackYes": "You did it",
   "feedbackPartly": "A good start, and it counts",
-  "feedbackNo": "I cannot see yet what you did. Do this first, then tell me.",
+  "feedbackNo": "I cannot see yet what you did. This comes next:",
   "feedbackWaiting": "Your work is saved, but it has no feedback yet. Press the button below again.",
   "feedbackWorked": "This is good",
   "feedbackFix": "Make it better",

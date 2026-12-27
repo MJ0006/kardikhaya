@@ -148,7 +148,9 @@ export async function POST(
 
     let feedback: Feedback = { sent, applied: "no" };
     if (evidence !== null) {
-      const judged = await judgeWork(userId, topic, lesson, work.own_task, evidence);
+      const before = day.feedback as Feedback | null;
+      const asked = (before?.applied === "no" && before.fix) || null;
+      const judged = await judgeWork(userId, topic, lesson, work.own_task, evidence, asked);
       feedback = {
         sent,
         applied: judged.applied === "off topic" ? "no" : judged.applied,
@@ -160,6 +162,7 @@ export async function POST(
           work.own_task,
           evidence,
           judged,
+          asked,
         )),
       };
     }

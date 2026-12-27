@@ -13,7 +13,9 @@ const MAX_PHOTO_BYTES = 7 * 1024 * 1024;
 const MAX_WORD_TEXT = 20_000_000;
 
 const PHOTO_QUESTION =
-  "First write down every word and number that can be read in this photo, exactly as it stands there. Then say in 2 to 5 plain sentences what the photo shows, for somebody who cannot see it. Do not guess who a person is.";
+  "Answer first with one word: YES if there are handwritten or printed words in this photo, NO if there are none, or only single numbers. Then say in 2 to 5 plain sentences what the photo shows, for somebody who cannot see it. Say where the writing is, but not what it says, because the words are read separately. Do not guess who a person is.";
+const WORDS_QUESTION =
+  "Write down every word and number that can be read in this photo, exactly as it stands there, and nothing else.";
 
 export async function firstPages(bytes: Uint8Array): Promise<{ bytes: Uint8Array; pages: number }> {
   const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
@@ -52,6 +54,23 @@ export function wordText(bytes: Uint8Array): string {
   return withoutTags(strFromU8(files[name]));
 }
 
+// Sometimes the answer begins without YES or NO. Then the words are read, because writing that nobody has read counted as finished work.
+export const hasWords = (answer: string) => !/^\W*NO\b/i.test(answer);
+
+// The image model cannot read a page in Telugu or Malayalam: "called 6 customers" became nonsense. The document reader can, but it invents tables for a photo without words.
+async function readPhoto(userId: string | null, bytes: Uint8Array, kind: FileKind): Promise<string> {
+  const look = (question: string) => seeImage(userId, bytes, fileTypes[kind], question);
+  const answer = await look(PHOTO_QUESTION);
+  const shows = answer.replace(/^\W*(YES|NO)\b\W*/i, "");
+  if (!hasWords(answer)) return shows;
+  const words = await readDocument(userId, bytes, `work.${kind}`, 1).catch((error) => {
+    if (error instanceof LimitError) throw error;
+    console.error(error);
+    return look(WORDS_QUESTION);
+  });
+  return `Words in it:\n${withoutTags(words)}\nWhat can be seen: ${shows}`;
+}
+
 export async function readFile(userId: string, { path }: SentFile): Promise<string | null> {
   const { data, error } = await createAdminClient().storage.from("work").download(path);
   // It was chosen more than a day ago and removed.
@@ -70,7 +89,7 @@ export async function readBytes(
     let text: string;
     if (isPhoto(path)) {
       if (bytes.length > MAX_PHOTO_BYTES) return null;
-      text = await seeImage(userId, bytes, fileTypes[path.split(".").at(-1) as FileKind], PHOTO_QUESTION);
+      text = await readPhoto(userId, bytes, path.split(".").at(-1) as FileKind);
     } else if (path.endsWith(".pdf")) {
       const short = await firstPages(bytes);
       text = withoutTags(await readDocument(userId, short.bytes, "work.pdf", short.pages));

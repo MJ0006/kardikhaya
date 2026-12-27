@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 
 vi.mock("./supabase/admin", () => ({ createAdminClient: () => ({}) }));
 
-import { firstPages, withoutTags, wordText } from "./read-file";
+import { firstPages, withoutTags, wordText, hasWords } from "./read-file";
 
 const pdfWith = async (pages: number) => {
   const pdf = await PDFDocument.create();
@@ -34,4 +34,11 @@ it("reads a file that is made to be slow at once", () => {
 it("reads the text of a Word file", () => {
   const xml = "<w:document><w:p><w:r><w:t>I counted 9 hours.</w:t></w:r></w:p><w:p><w:r><w:t>Price 1110</w:t></w:r></w:p></w:document>";
   expect(wordText(zipSync({ "word/document.xml": strToU8(xml) }))).toBe("I counted 9 hours.\nPrice 1110");
+});
+
+it("has the words in a photo read, unless the first look clearly says that there are none", () => {
+  expect(hasWords("YES. The photo shows a sheet of paper.")).toBe(true);
+  expect(hasWords("There is blue handwriting on the top portion of the paper.")).toBe(true);
+  expect(hasWords("**NO** The photo shows a plain table.")).toBe(false);
+  expect(hasWords("Nothing but a note with writing.")).toBe(true);
 });

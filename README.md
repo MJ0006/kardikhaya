@@ -37,7 +37,7 @@ The next topic builds on the feedback from the last one.
 | Dictate | spoken answers into clean text | online |
 | Sarvam Prism | how deep an answer goes, and whether the task was really applied | online |
 | Bulbul | reads questions and lessons aloud | online |
-| Document AI | reads submitted documents | online |
+| Document AI | reads submitted documents, and the words in photos | online |
 | Token Factory | looks at submitted photos | online |
 | Content Studio | voice-over in your own voice, only with your consent | connected and tested |
 | Mayura | buttons and menus in 11 languages | connected and tested |

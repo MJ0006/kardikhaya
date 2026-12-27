@@ -17,7 +17,7 @@ function getClient(): SarvamAIClient {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// All visitors share 60 calls a minute, so a call may have to wait for a free place.
+// All visitors share 60 calls a minute, so a call may have to wait for a free place. Two visitors at once used them up for longer than 20 seconds. The page waits 90 seconds.
 async function whenFree<T>(call: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -25,7 +25,7 @@ async function whenFree<T>(call: () => Promise<T>): Promise<T> {
     } catch (err) {
       const busy =
         err instanceof SarvamAIError && (err.statusCode === 429 || err.statusCode === 503);
-      if (!busy || attempt === 5) throw err;
+      if (!busy || attempt === 10) throw err;
       await sleep(5_000);
     }
   }
@@ -79,7 +79,7 @@ export async function askJson<T>(
     if (userId !== null && !paid) await spend(userId, "text", TEXT_RUPEES);
     paid = true;
     try {
-      const res = await getClient().chat.completionsV2({
+      const res = await whenFree(() => getClient().chat.completionsV2({
         model: "sarvam-105b",
         reasoning_effort: "none",
         max_tokens: 4000,
@@ -88,7 +88,7 @@ export async function askJson<T>(
         stop: ["\n"],
         messages: asked,
         response_format: { type: "json_schema", json_schema: { name, schema, strict: true } },
-      }, { timeoutInSeconds: TEXT_TIMEOUT_S });
+      }, { timeoutInSeconds: TEXT_TIMEOUT_S }));
       if (userId !== null && res.usage) {
         // Very long answers cost more than the usual price.
         const { prompt_tokens, completion_tokens } = res.usage;
@@ -104,10 +104,6 @@ export async function askJson<T>(
         paid = false;
         continue;
       }
-      if (err instanceof SarvamAIError && (err.statusCode === 429 || err.statusCode === 503)) {
-        await sleep(5_000);
-        continue;
-      }
       throw err;
     }
   }
@@ -120,17 +116,19 @@ export async function decide(
   criteria: string[],
 ): Promise<{ score: number; probabilities: number[] }> {
   if (userId !== null) await spend(userId, "decide", 0.05);
-  const res = await getClient().decisions.create({
-    model: "sarvam-prism",
-    state,
-    questions: {
-      q: {
-        type: "score",
-        instructions: question,
-        criteria,
+  const res = await whenFree(() =>
+    getClient().decisions.create({
+      model: "sarvam-prism",
+      state,
+      questions: {
+        q: {
+          type: "score",
+          instructions: question,
+          criteria,
+        },
       },
-    },
-  });
+    }),
+  );
 
   const answer = res.answers.q;
   if (!answer || answer.type !== "score") {

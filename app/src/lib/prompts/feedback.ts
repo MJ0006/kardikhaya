@@ -1,6 +1,6 @@
 import type { SarvamAI } from "sarvamai";
 import type { Applied } from "../days";
-import { system } from "./common";
+import { system, textIn } from "./common";
 import type { Topic } from "./ideas";
 import type { Lesson } from "./lesson";
 import { sentencesOf } from "./profile";
@@ -24,14 +24,20 @@ export type Judged = {
   applied: Applied | "off topic";
   // They ask something, or something stops them.
   stuck: boolean;
+  // They only say that it is done.
+  bare: boolean;
 };
 
 // What the model fills in. Work that is sent back gets other fields, because it has nothing yet that is good.
 export type RawFeedback =
-  | { seen?: string; shown?: string; good: string; weak: string; better: string; next_focus: string }
-  | { shown?: string; reply?: string; first_step: string; send: string };
+  | ({ seen?: string; shown?: string; good: string } & Record<(typeof BETTER)[number] | (typeof NEXT)[number], string>)
+  | { shown?: string; reply?: string; first_step?: string; send: string }
+  | { shown?: string; reply?: string; question_1: string; question_2: string };
 
-const text = { type: "string" };
+// Three of each, and Prism picks one. One title alone was the lesson they had just finished in every third text.
+const BETTER = ["better_1", "better_2", "better_3"] as const;
+const NEXT = ["next_1", "next_2", "next_3"] as const;
+
 const MOST_SENTENCES = 30;
 // Whoever writes without full stops would get the whole text back as the quote.
 const partsOf = (sentence: string) => sentence.match(/.{1,200}(?=\s|$)|\S+/g) ?? [];
@@ -43,15 +49,22 @@ const HEADS = /^(Web page|Document) .*:$/gm;
 
 const isSentBack = ({ applied }: Judged) => applied === "no" || applied === "off topic";
 
-export function feedbackSchema(judged: Judged, work: string) {
+export function feedbackSchema(languageName: string, judged: Judged, work: string) {
+  const text = textIn(languageName);
   const properties = isSentBack(judged)
     ? {
         // Otherwise nobody knows why their photo was not enough.
         ...(hasPhoto(work) && { shown: text }),
         // Asked for in every case, it told people about work that they had never done.
         ...((judged.stuck || judged.applied === "off topic") && { reply: text }),
-        first_step: text,
-        send: text,
+        ...(judged.bare
+          ? // Two questions in one field broke the JSON five times in a row.
+            { question_1: text, question_2: text }
+          : {
+              // For somebody who is stuck, the reply is the first step.
+              ...(!(judged.stuck && judged.applied === "no") && { first_step: text }),
+              send: text,
+            }),
       }
     : {
         ...(hasPhoto(work)
@@ -71,9 +84,8 @@ export function feedbackSchema(judged: Judged, work: string) {
               },
             }),
         good: text,
-        weak: text,
-        better: text,
-        next_focus: text,
+        // There was a field for what is weak. It had to be filled in for good work too, and in 8 of 25 texts it said that something was missing which was there.
+        ...Object.fromEntries([...BETTER, ...NEXT].map((name) => [name, text])),
       };
   return {
     type: "object",
@@ -91,14 +103,21 @@ export function tidy(sentences: string): string {
   return /[.!?।॥…”"')]$/.test(said) ? said : `${said}.`;
 }
 
-export function toFeedback(raw: RawFeedback): Pick<Feedback, "worked" | "fix" | "next_focus"> {
-  if ("first_step" in raw) {
-    return { fix: [raw.shown, raw.reply, raw.first_step, raw.send].filter((t) => t !== undefined).map(tidy).join(" ") };
+export type Written = { worked?: string; fixes: string[]; next: string[] };
+
+export function toFeedback(raw: RawFeedback): Written {
+  if (!("good" in raw)) {
+    const rest =
+      "question_1" in raw
+        ? [raw.question_1, raw.question_2].map((question) => question.trim().replace(/[.।?]*$/, "?"))
+        : [raw.first_step, raw.send];
+    const parts = [raw.shown, raw.reply, ...rest];
+    return { fixes: [parts.filter((t) => t !== undefined).map(tidy).join(" ")], next: [] };
   }
   return {
     worked: `${raw.shown === undefined ? `“${raw.seen}”` : tidy(raw.shown)} ${tidy(raw.good)}`,
-    fix: `${tidy(raw.weak)} ${tidy(raw.better)}`,
-    next_focus: tidy(raw.next_focus),
+    fixes: BETTER.map((name) => tidy(raw[name])),
+    next: NEXT.map((name) => tidy(raw[name])),
   };
 }
 
@@ -114,6 +133,7 @@ export function feedbackMessages(
   ownTask: string | null,
   work: string,
   judged: Judged,
+  asked: string | null = null,
 ): SarvamAI.ChatCompletionRequestMessage[] {
   const investing = lesson.about_investing
     ? "\nThis lesson is about checking investments. Speak only about how well they checked and wrote it down."
@@ -126,7 +146,7 @@ export function feedbackMessages(
 - reply: that their own task, "${ownTask}", belongs to another subject than this lesson. 1 sentence.`
     : judged.stuck
       ? `
-- reply: the solution for what stops them or for what they ask in <work>. 1 or 2 sentences.`
+- reply: tell them the solution for what stops them or for what they ask in <work>, and what they do first now. 2 sentences.`
       : "";
   const fields = isSentBack(judged)
     ? `${
@@ -134,9 +154,18 @@ export function feedbackMessages(
           ? `
 - shown: what their photo in <work> shows, and what of <task> cannot be seen in it. 1 short sentence.`
           : ""
-      }${reply}
-- first_step: the first small step of <task>, for the next 10 minutes, with what they already have. 1 sentence.
-- send: what they write or show here afterwards, so that you can see what came out. 1 sentence.`
+      }${reply}${
+        judged.bare
+          ? `
+- question_1, question_2: they say that <task> is done, but not what came out. Ask them for it. Each one is 1 short question whose answer is a number, a name or a sentence that only somebody who did <task> knows. The answer does not stand in <task>, and is never just yes or no.`
+          : `${
+              judged.stuck && !offTopic
+                ? ""
+                : `
+- first_step: tell them the first small step of <task>, for the next 10 minutes, with what they already have. 1 sentence.`
+            }
+- send: tell them what to write or show here afterwards, so that you can see what came out. 1 sentence.`
+      }`
     : `
 ${
   hasPhoto(work)
@@ -144,9 +173,12 @@ ${
     : "- seen: the sentence from <work> that shows best how they used the method."
 }
 - good: what is good about this, and what that does for ${topic.about.for_whom}. 1 or 2 sentences.
-- weak: ${judged.applied === "partly" ? "what of <task> is still open in <work>" : "the part of the method that <work> uses least"}. 1 sentence.
-- better: how they put that right in this same piece of work, with its own words, numbers or things. 1 or 2 sentences.
-- next_focus: the skill that comes after this one, as the title of the next lesson, in 4 to 10 words. It teaches something else than <lesson> and uses what came out of <work>.`;
+- better_1, better_2, better_3: three different ${
+        judged.applied === "partly"
+          ? `ways to go on with this same piece of work until this is reached: "${lesson.done_when}"`
+          : `small things that are not in <work> yet, to add to this same piece of work, and that ${topic.about.for_whom} would notice`
+      }. Each one is 1 sentence that tells them what to do, with the words, numbers or things from <work>. Never calculate anything yourself.
+- next_1, next_2, next_3: three different skills to learn after the one in <lesson>, each in 4 to 10 words. Each one starts from what came out of <work> and leads to something they cannot do yet.`;
 
   return [
     system(languageName),
@@ -157,12 +189,12 @@ ${JSON.stringify({ title: topic.title, learn: topic.learn, method: lesson.paragr
 </lesson>
 <task>
 ${task}
-</task>
+</task>${asked === null ? "" : `\n<asked>\n${asked}\n</asked>`}
 <work>
 ${work}
 </work>
 
-This person learned the method in <lesson>, was given <task>, and sent <work>. Read <work> closely and answer them with "you", warmly and plainly, like a good teacher at their table.${fields}${investing}`,
+This person learned the method in <lesson>, was given <task>, and sent <work>.${asked === null ? "" : " <work> is their answer to <asked>, which you wrote to them before."} Read <work> closely and answer them with "you", warmly and plainly, like a good teacher at their table. Answer in ${languageName}, also when <work> is in another language.${fields}${investing}`,
     },
   ];
 }
