@@ -55,6 +55,15 @@ it("describes a photo instead of quoting it, and says what it showed when the wo
   );
 });
 
+it("compares with the interview only when somebody told about this before", () => {
+  const told = ["You do not know how to ask a price."];
+  expect(Object.keys(feedbackSchema("English", as("yes"), "I wrote 780.", told).properties)).toContain("compared");
+  expect(Object.keys(feedbackSchema("English", as("yes"), "I wrote 780.").properties)).not.toContain("compared");
+  expect(Object.keys(feedbackSchema("English", as("no"), "I wrote 780.", told).properties)).not.toContain("compared");
+  expect(toFeedback({ seen: "I wrote 780.", good: "It helps", compared: "you had no price", ...three }).compared).toBe("You had no price.");
+  expect(toFeedback({ seen: "I wrote 780.", good: "It helps", ...three })).not.toHaveProperty("compared");
+});
+
 it("quotes a document without the line above it", () => {
   const { properties } = feedbackSchema("English", as("yes"), "Document sheet.pdf:\nI timed myself with the kitchen clock.");
   expect(properties).toMatchObject({ seen: { enum: ["I timed myself with the kitchen clock."] } });

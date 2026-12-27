@@ -30,6 +30,16 @@ export function FeedbackView({ feedback }: { feedback: Feedback }) {
               </p>
             </div>
           )}
+          {feedback.compared && (
+            <div className="flex flex-col gap-1">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-muted">
+                {en.feedbackCompared}
+              </h3>
+              <p className="wrap-break-word text-base leading-relaxed text-foreground first-letter:uppercase">
+                {feedback.compared}
+              </p>
+            </div>
+          )}
           {feedback.fix && (
             <div className="flex flex-col gap-1">
               <h3 className="text-sm font-semibold uppercase tracking-wider text-muted">

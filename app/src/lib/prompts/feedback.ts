@@ -15,6 +15,8 @@ export type Feedback = {
   // A file could not be read.
   unread_file?: boolean;
   worked?: string;
+  // What is new against the interview. Missing when they told nothing about this before.
+  compared?: string;
   fix?: string;
   next_focus?: string;
 };
@@ -30,7 +32,7 @@ export type Judged = {
 
 // What the model fills in. Work that is sent back gets other fields, because it has nothing yet that is good.
 export type RawFeedback =
-  | ({ seen?: string; shown?: string; good: string } & Record<(typeof BETTER)[number] | (typeof NEXT)[number], string>)
+  | ({ seen?: string; shown?: string; good: string; compared?: string } & Record<(typeof BETTER)[number] | (typeof NEXT)[number], string>)
   | { shown?: string; reply?: string; first_step?: string; send: string }
   | { shown?: string; reply?: string; question_1: string; question_2: string };
 
@@ -49,7 +51,12 @@ const HEADS = /^(Web page|Document) .*:$/gm;
 
 const isSentBack = ({ applied }: Judged) => applied === "no" || applied === "off topic";
 
-export function feedbackSchema(languageName: string, judged: Judged, work: string) {
+export function feedbackSchema(
+  languageName: string,
+  judged: Judged,
+  work: string,
+  told: string[] = [],
+) {
   const text = textIn(languageName);
   const properties = isSentBack(judged)
     ? {
@@ -84,6 +91,7 @@ export function feedbackSchema(languageName: string, judged: Judged, work: strin
               },
             }),
         good: text,
+        ...(told.length > 0 && { compared: text }),
         // There was a field for what is weak. It had to be filled in for good work too, and in 8 of 25 texts it said that something was missing which was there.
         ...Object.fromEntries([...BETTER, ...NEXT].map((name) => [name, text])),
       };
@@ -103,7 +111,7 @@ export function tidy(sentences: string): string {
   return /[.!?।॥…”"')]$/.test(said) ? said : `${said}.`;
 }
 
-export type Written = { worked?: string; fixes: string[]; next: string[] };
+export type Written = { worked?: string; compared?: string; fixes: string[]; next: string[] };
 
 export function toFeedback(raw: RawFeedback): Written {
   if (!("good" in raw)) {
@@ -116,6 +124,7 @@ export function toFeedback(raw: RawFeedback): Written {
   }
   return {
     worked: `${raw.shown === undefined ? `“${raw.seen}”` : tidy(raw.shown)} ${tidy(raw.good)}`,
+    ...(raw.compared && { compared: tidy(raw.compared) }),
     fixes: BETTER.map((name) => tidy(raw[name])),
     next: NEXT.map((name) => tidy(raw[name])),
   };
@@ -134,6 +143,7 @@ export function feedbackMessages(
   work: string,
   judged: Judged,
   asked: string | null = null,
+  told: string[] = [],
 ): SarvamAI.ChatCompletionRequestMessage[] {
   const investing = lesson.about_investing
     ? "\nThis lesson is about checking investments. Speak only about how well they checked and wrote it down."
@@ -172,7 +182,12 @@ ${
     ? `- shown: what proves best in <work> that they used the method, told to them with "you": its numbers, words or things, and whether it is in their photo, their document or their own text. 1 sentence of at most 20 words.`
     : "- seen: the sentence from <work> that shows best how they used the method."
 }
-- good: what is good about this, and what that does for ${topic.about.for_whom}. 1 or 2 sentences.
+- good: what is good about this, and what that does for ${topic.about.for_whom}. 1 or 2 sentences.${
+        told.length > 0
+          ? `
+- compared: how far they are now, next to how far they were before this lesson: first the one thing from <told_before> that they could not do, had not done or did in another way, without its numbers, then what <work> shows now. Kind, never a reproach. 1 sentence.`
+          : ""
+      }
 - better_1, better_2, better_3: three different ${
         judged.applied === "partly"
           ? `ways to go on with this same piece of work until this is reached: "${lesson.done_when}"`
@@ -192,9 +207,9 @@ ${task}
 </task>${asked === null ? "" : `\n<asked>\n${asked}\n</asked>`}
 <work>
 ${work}
-</work>
+</work>${told.length > 0 ? `\n<told_before>\n${told.join("\n")}\n</told_before>` : ""}
 
-This person learned the method in <lesson>, was given <task>, and sent <work>.${asked === null ? "" : " <work> is their answer to <asked>, which you wrote to them before."} Read <work> closely and answer them with "you", warmly and plainly, like a good teacher at their table. Answer in ${languageName}, also when <work> is in another language.${fields}${investing}`,
+This person learned the method in <lesson>, was given <task>, and sent <work>.${asked === null ? "" : " <work> is their answer to <asked>, which you wrote to them before."}${told.length > 0 ? " <told_before> is what they told you about it in the first interview." : ""} Read <work> closely and answer them with "you", warmly and plainly, like a good teacher at their table. Answer in ${languageName}, also when <work> is in another language.${fields}${investing}`,
     },
   ];
 }

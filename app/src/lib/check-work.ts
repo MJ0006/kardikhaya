@@ -1,5 +1,6 @@
 import { verdict } from "./days";
 import { isPhoto, type SentFile } from "./file-types";
+import { inEnglish } from "./in-english";
 import { hasOtherLetters } from "./languages";
 import { condense } from "./notes";
 import {
@@ -168,6 +169,44 @@ export async function judgeWork(
   };
 }
 
+const MOST_FACTS = 4;
+
+// Where they stood with this before the lesson, in the facts from their interview, the closest first. Empty for something completely new, and then the feedback leaves the interview out.
+export async function toldBefore(
+  userId: string | null,
+  languageName: string,
+  topic: Topic,
+  facts: string[],
+  evidence: string,
+): Promise<string[]> {
+  // A topic from another part of life.
+  if (facts.length === 0 || topic.about.experience === "") return [];
+  const answers = await judge(
+    userId,
+    { lesson: topic.title, learned: topic.learn, what_they_sent: evidence },
+    Object.fromEntries(
+      facts.map((fact, i) => [
+        `fact_${i}`,
+        {
+          type: "noul",
+          // "Is this about the same thing?" chose what they could do already, and the feedback called it new.
+          instructions: `This person said in an interview before the lesson: "${fact}" Does this tell how far they were with what the lesson teaches, such as what they could not do, had never done or had done only in another way?`,
+        },
+      ]),
+    ),
+  );
+  const close = facts
+    .map((fact, i) => {
+      const answer = answers[`fact_${i}`];
+      return { fact, sure: answer?.type === "noul" ? answer.noul : 0 };
+    })
+    .filter(({ sure }) => sure >= 0.6)
+    .sort((a, b) => b.sure - a.sure)
+    .slice(0, MOST_FACTS)
+    .map(({ fact }) => fact);
+  return close.length > 0 ? inEnglish(userId, languageName, close) : [];
+}
+
 const FAULTS = [
   "Does feedback say that this person did, said, wrote or reached something that what_they_sent does not say?",
   "Is there a mistake in feedback, such as a wrong sum or two things mixed up?",
@@ -175,7 +214,7 @@ const FAULTS = [
 // Good texts had 0.4 to 1.1 in all, wrong or useless ones 1.3 and more.
 const FAULTY = 1.2;
 
-type Version = Pick<Feedback, "worked" | "fix" | "next_focus">;
+type Version = Pick<Feedback, "worked" | "compared" | "fix" | "next_focus">;
 
 // The text model does not notice when it praises something that nobody did, or asks for what is there already. Prism does.
 // It also picks the best of three suggestions and of three titles.
@@ -185,7 +224,8 @@ async function check(
   task: string,
   evidence: string,
   asked: string | null,
-  { worked, fixes, next }: Written,
+  told: string[],
+  { worked, compared, fixes, next }: Written,
 ): Promise<{ faults: number; feedback: Version }> {
   const answers = await judge(
     userId,
@@ -195,12 +235,25 @@ async function check(
       for_whom: topic.about.for_whom,
       task,
       ...(asked !== null && { they_were_asked_before: asked }),
+      ...(told.length > 0 && { they_told_in_the_interview: told }),
       what_they_sent: evidence,
       feedback: worked ?? fixes[0],
     },
     Object.fromEntries(
       [
         ...FAULTS.map((question, i) => [`fault_${i}`, question]),
+        ...(compared
+          ? [
+              [
+                "compared_wrong",
+                `Is there something in this that neither what_they_sent nor they_told_in_the_interview says, or a mistake: "${compared}"?`,
+              ],
+              [
+                "compared_right",
+                `Does this name something that this person has or can do now and did not have or could not do at the time of the interview: "${compared}"?`,
+              ],
+            ]
+          : []),
         ...fixes.flatMap((fix, i) => [
           [`good_${i}`, `Would a good teacher say this to this person after reading what_they_sent: "${fix}"?`],
           [`done_${i}`, `Has this person done this already, or something that amounts to the same: "${fix}"?`],
@@ -225,7 +278,12 @@ async function check(
   return {
     // Three weak suggestions, or three titles that repeat the lesson, are a fault too.
     faults: faults + 1 - best + (next.length > 0 ? Math.max(0, -bestTitle) : 0),
-    feedback: { worked, fix: fixes[advice.indexOf(best)], next_focus: next[titles.indexOf(bestTitle)] },
+    feedback: {
+      worked,
+      // A comparison that is not true is worse than none. Wrong ones had 0.59 and more, right ones 0.32 at most.
+      ...(compared && sure("compared_wrong") < 0.45 && sure("compared_right") >= 0.5 && { compared }),
+      fix: fixes[advice.indexOf(best)], next_focus: next[titles.indexOf(bestTitle)],
+    },
   };
 }
 
@@ -239,23 +297,24 @@ export async function writeFeedback(
   evidence: string,
   judged: Judged,
   asked: string | null = null,
+  told: string[] = [],
 ): Promise<Version> {
   const version = async (): Promise<{ faults: number; feedback: Version }> => {
     const written = toFeedback(
       await askJson<RawFeedback>(
         userId,
         "feedback",
-        feedbackSchema(languageName, judged, evidence),
-        feedbackMessages(languageName, topic, lesson, ownTask, evidence, judged, asked),
+        feedbackSchema(languageName, judged, evidence, told),
+        feedbackMessages(languageName, topic, lesson, ownTask, evidence, judged, asked, told),
       ),
     );
-    const { worked, fixes, next } = written;
+    const { worked, compared, fixes, next } = written;
     const unchecked = { worked, fix: fixes[0], next_focus: next[0] };
     // Hindi in an English answer. A sentence that they wrote may have other letters.
-    const own = [worked, ...fixes, ...next].join(" ").replace(/“[^”]*”/g, "");
+    const own = [worked, compared, ...fixes, ...next].join(" ").replace(/“[^”]*”/g, "");
     if (hasOtherLetters(languageName, own)) return { faults: 9, feedback: unchecked };
     try {
-      return await check(userId, topic, ownTask ?? lesson.task, evidence, asked, written);
+      return await check(userId, topic, ownTask ?? lesson.task, evidence, asked, told, written);
     } catch (error) {
       // Without the check, the feedback counts as it is.
       console.error(error);

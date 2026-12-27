@@ -1,4 +1,4 @@
-import { judgeWork, readWork, writeFeedback } from "@/lib/check-work";
+import { judgeWork, readWork, toldBefore, writeFeedback } from "@/lib/check-work";
 import { isAccepted } from "@/lib/days";
 import { isPhoto, MAX_DOCUMENTS, MAX_PHOTOS, type SentFile } from "@/lib/file-types";
 import { clean, HttpError, handle } from "@/lib/http";
@@ -6,6 +6,7 @@ import { languages } from "@/lib/languages";
 import type { Feedback } from "@/lib/prompts/feedback";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { Lesson } from "@/lib/prompts/lesson";
+import type { Profile } from "@/lib/prompts/profile";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -87,7 +88,7 @@ export async function POST(
     const supabase = await createClient();
     const [{ data: profile, error: profileError }, { data: day, error: dayError }] =
       await Promise.all([
-        supabase.from("profiles").select("language").eq("user_id", userId).maybeSingle(),
+        supabase.from("profiles").select("language, facts:profile->facts").eq("user_id", userId).maybeSingle(),
         supabase
           .from("days")
           .select("topic, lesson, feedback, files")
@@ -151,6 +152,15 @@ export async function POST(
       const before = day.feedback as Feedback | null;
       const asked = (before?.applied === "no" && before.fix) || null;
       const judged = await judgeWork(userId, topic, lesson, work.own_task, evidence, asked);
+      const accepted = judged.applied === "yes" || judged.applied === "partly";
+      const facts = (profile.facts ?? []) as NonNullable<Profile["facts"]>;
+      const told = accepted
+        ? await toldBefore(userId, lang.name, topic, facts, evidence).catch((error) => {
+            // Without the comparison, the feedback is still feedback.
+            console.error(error);
+            return [];
+          })
+        : [];
       feedback = {
         sent,
         applied: judged.applied === "off topic" ? "no" : judged.applied,
@@ -163,6 +173,7 @@ export async function POST(
           evidence,
           judged,
           asked,
+          told,
         )),
       };
     }
