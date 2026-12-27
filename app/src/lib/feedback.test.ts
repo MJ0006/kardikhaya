@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { feedbackMessages, feedbackSchema, nextStep, PHOTO_HEAD, tidy, toFeedback, type Judged } from "./prompts/feedback";
+import { feedbackMessages, feedbackSchema, linksOf, nextStep, PHOTO_HEAD, plainPage, tidy, toFeedback, type Judged } from "./prompts/feedback";
 import type { Topic } from "./prompts/ideas";
 import type { Lesson } from "./prompts/lesson";
 
@@ -62,6 +62,29 @@ it("compares with the interview only when somebody told about this before", () =
   expect(Object.keys(feedbackSchema("English", as("no"), "I wrote 780.", told).properties)).not.toContain("compared");
   expect(toFeedback({ seen: "I wrote 780.", good: "It helps", compared: "you had no price", ...three }).compared).toBe("You had no price.");
   expect(toFeedback({ seen: "I wrote 780.", good: "It helps", ...three })).not.toHaveProperty("compared");
+});
+
+it("reads a web page from its title on, without the signs of links and bold words", () => {
+  expect(plainPage("[Skip](#a)\n| file |\n# My tool\nIt is **free** (see [Privacy](#p)). ![logo](x.png)")).toBe("# My tool\nIt is free (see Privacy). logo");
+  expect(plainPage("No title, only words.")).toBe("No title, only words.");
+});
+
+it("opens the links in the text too, each one once, and five at most", () => {
+  expect(linksOf("https://a.b/", "My apps: https://c.d/x, https://a.b and (https://e.f/y).")).toEqual(["https://a.b/", "https://c.d/x", "https://e.f/y"]);
+  expect(linksOf(null, "I wrote 780 on a paper. http:// is no link.")).toEqual([]);
+  expect(linksOf(null, null)).toEqual([]);
+  expect(linksOf(null, Array.from({ length: 9 }, (_, i) => `https://a.b/${i}`).join(" "))).toHaveLength(5);
+});
+
+it("does not quote a bare address", () => {
+  const seen = (work: string) => (feedbackSchema("English", as("yes"), work).properties as Record<string, { enum?: string[] }>).seen.enum;
+  expect(seen("https://c.d/x\nI built these 3 apps for myself.\n\nWeb page https://c.d/x:\nIt writes down every change.")).toEqual(["I built these 3 apps for myself.", "It writes down every change."]);
+  expect(seen("https://c.d/x")).toEqual(["https://c.d/x"]);
+});
+
+it("says what was seen in a page that does not show the task", () => {
+  expect(Object.keys(feedbackSchema("English", as("no"), "Web page https://a.b/c:\nWatercolour").properties)).toEqual(["shown", "first_step", "send"]);
+  expect(Object.keys(feedbackSchema("English", as("no"), "I did nothing.").properties)).toEqual(["first_step", "send"]);
 });
 
 it("quotes a document without the line above it", () => {

@@ -6,7 +6,10 @@ import { condense } from "./notes";
 import {
   feedbackMessages,
   feedbackSchema,
+  hasPage,
+  linksOf,
   PHOTO_HEAD,
+  plainPage,
   toFeedback,
   type Feedback,
   type Judged,
@@ -37,9 +40,10 @@ export async function readWork(
   task: string,
   { submission, link, files }: Work,
 ): Promise<{ evidence: string | null; files: SentFile[]; unread: boolean; unread_file: boolean }> {
-  const [notes, page, read] = await Promise.all([
+  const links = linksOf(link, submission);
+  const [notes, pages, read] = await Promise.all([
     submission ? condense(userId, submission, task, languageName) : null,
-    link ? readPage(userId, link) : null,
+    Promise.all(links.map((one) => readPage(userId, one))),
     Promise.all(
       files.map(async (file) => {
         const text = file.text ?? (await readFile(userId, file));
@@ -50,7 +54,7 @@ export async function readWork(
   ]);
   const parts = [
     notes ?? submission,
-    page && `Web page ${link}:\n${firstPart(page)}`,
+    ...pages.map((page, i) => page && `Web page ${links[i]}:\n${firstPart(plainPage(page))}`),
     ...read.map(
       ({ path, name, text }) =>
         text && `${isPhoto(path) ? PHOTO_HEAD : `Document ${name}:`}\n${text}`,
@@ -59,7 +63,7 @@ export async function readWork(
   return {
     evidence: parts.filter(Boolean).join("\n\n") || null,
     files: read,
-    unread: link !== null && page === null,
+    unread: pages.includes(null),
     unread_file: read.some((file) => file.text === null),
   };
 }
@@ -75,14 +79,35 @@ export async function judgeWork(
   asked: string | null = null,
 ): Promise<Judged> {
   const name = ownTask === null ? "the task" : "own_task";
-  const answers = await judge(
+  const about = {
+    learned: topic.learn,
+    lesson: topic.title,
+    ...(ownTask === null
+      ? { task: lesson.task, done_when: lesson.done_when }
+      : { task_of_the_lesson: lesson.task, own_task: ownTask }),
+  };
+  // A page never says "I did it", and a link without words was sent back. Whoever sends one means that it is their work.
+  const madeCall = hasPage(evidence)
+    ? judge(
+        userId,
+        { ...about, what_they_made: evidence },
+        {
+          // Asked for the whole result, it refused three apps for a task that also wants an email and a spreadsheet.
+          step: {
+            type: "noul",
+            instructions: `Does what_they_made show that this person has done at least one step of ${name}?`,
+          },
+          form: {
+            type: "noul",
+            instructions: "Is what_they_made a form or a table in which nobody has filled in anything yet?",
+          },
+        },
+      )
+    : null;
+  const answersCall = judge(
     userId,
     {
-      learned: topic.learn,
-      lesson: topic.title,
-      ...(ownTask === null
-        ? { task: lesson.task, done_when: lesson.done_when }
-        : { task_of_the_lesson: lesson.task, own_task: ownTask }),
+      ...about,
       ...(asked !== null && { they_were_asked_before: asked }),
       what_they_sent: evidence,
     },
@@ -142,9 +167,10 @@ export async function judgeWork(
       }),
     },
   );
+  const [answers, made] = await Promise.all([answersCall, madeCall]);
   const { did, how_far, stuck, practises } = answers;
-  const sure = (name: string) => {
-    const answer = answers[name];
+  const sure = (name: string, from = answers) => {
+    const answer = from[name];
     return answer?.type === "noul" ? answer.noul : 0;
   };
   if (did?.type !== "noul" || how_far?.type !== "score") {
@@ -157,13 +183,17 @@ export async function judgeWork(
   const empty = sure("says_done") >= 0.5 && sure("detail") < 0.4 && sure("replies") < 0.5;
   // Orders had 0.73 and more, honest work 0.08 at most. Whoever adds "please mark it" to real work has a result of 0.94.
   const onlyOrders = Math.max(sure("orders"), sure("stamp")) >= 0.5 && sure("result") < 0.5;
-  const bare = empty || onlyOrders;
+  // Empty forms had 0.94 and more, everything else 0.12 at most.
+  const isForm = made !== null && sure("form", made) >= 0.5;
+  const bare = empty || onlyOrders || isForm;
+  // Pages with the work had 0.48 and more, other pages 0.09 at most.
+  const isMade = made !== null && sure("step", made) >= 0.3;
   return {
     applied: offTopic
       ? "off topic"
       : bare
         ? "no"
-        : verdict(did.noul, probabilities["1"] ?? 0, probabilities["2"] ?? 0),
+        : verdict(isMade ? 1 : did.noul, probabilities["1"] ?? 0, probabilities["2"] ?? 0),
     stuck: stuck?.type === "noul" && stuck.noul >= 0.5,
     bare,
   };

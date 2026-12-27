@@ -48,8 +48,39 @@ const partsOf = (sentence: string) => sentence.match(/.{1,200}(?=\s|$)|\S+/g) ??
 export const PHOTO_HEAD = "What a photo shows:";
 const hasPhoto = (work: string) => work.includes(PHOTO_HEAD);
 const HEADS = /^(Web page|Document) .*:$/gm;
+export const hasPage = (work: string) => work.search(HEADS) !== -1;
+
+const MAX_PAGES = 5;
+
+// There is one box for a link, and whoever has three writes the others into the text.
+export function linksOf(link: string | null, text: string | null): string[] {
+  const inText = text?.match(/https?:\/\/[^\s<>"'()[\]]+/g) ?? [];
+  const links = [link ?? "", ...inText.map((found) => found.replace(/[.,;:!?।]+$/, ""))];
+  return [...new Set(links.flatMap((one) => URL.parse(one)?.href ?? []))].slice(0, MAX_PAGES);
+}
+
+const START_OF_PAGE = 10_000;
+
+// From the title on, because on GitHub 2,700 characters of menus and file names stand before it. Without the signs of links and bold words, because the feedback quotes from it.
+export function plainPage(page: string): string {
+  const title = Math.max(page.slice(0, START_OF_PAGE).search(/^# /m), 0);
+  return page
+    .slice(title, title + START_OF_PAGE)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replaceAll("**", "");
+}
 
 const isSentBack = ({ applied }: Judged) => applied === "no" || applied === "off topic";
+
+// Their sentences, for the quote. An address is nothing to praise.
+function quotable(work: string): string[] {
+  const all = work.replace(HEADS, "").trim();
+  const words = all.replace(/https?:\/\/\S+/g, "").trim();
+  const parts = sentencesOf(words || all)
+    .flatMap(partsOf)
+    .map((part) => part.trim());
+  return [...new Set(parts.slice(0, MOST_SENTENCES))];
+}
 
 export function feedbackSchema(
   languageName: string,
@@ -61,7 +92,7 @@ export function feedbackSchema(
   const properties = isSentBack(judged)
     ? {
         // Otherwise nobody knows why their photo was not enough.
-        ...(hasPhoto(work) && { shown: text }),
+        ...((hasPhoto(work) || hasPage(work)) && { shown: text }),
         // Asked for in every case, it told people about work that they had never done.
         ...((judged.stuck || judged.applied === "off topic") && { reply: text }),
         ...(judged.bare
@@ -80,14 +111,7 @@ export function feedbackSchema(
               // One of their own sentences, because a copied one lost its commas or came back translated.
               seen: {
                 type: "string",
-                enum: [
-                  ...new Set(
-                    sentencesOf(work.replace(HEADS, "").trim())
-                      .flatMap(partsOf)
-                      .map((part) => part.trim())
-                      .slice(0, MOST_SENTENCES),
-                  ),
-                ],
+                enum: quotable(work),
               },
             }),
         good: text,
@@ -160,9 +184,9 @@ export function feedbackMessages(
       : "";
   const fields = isSentBack(judged)
     ? `${
-        hasPhoto(work)
+        hasPhoto(work) || hasPage(work)
           ? `
-- shown: what their photo in <work> shows, and what of <task> cannot be seen in it. 1 short sentence.`
+- shown: what their ${hasPhoto(work) ? "photo" : "page or document"} in <work> shows, and what of <task> cannot be seen in it. 1 short sentence.`
           : ""
       }${reply}${
         judged.bare
