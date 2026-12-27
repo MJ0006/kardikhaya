@@ -33,6 +33,8 @@ async function postTreg(
       "X-Treg-Token": token,
       "Content-Type": "application/json",
       "X-Treg-Route-Max-Cost": "0.01",
+      // The monthly limit of 5 dollars at treg counts only the calls with this name.
+      "X-Treg-Meta": "customer=kardikhaya",
     },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(timeoutMs),
