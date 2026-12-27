@@ -1,3 +1,4 @@
+import { inEnglish } from "./in-english";
 import { misusesNumbers, pagesFor, pickIdeas, type Page } from "./pick";
 import {
   ideasMessages,
@@ -20,14 +21,31 @@ import type { BrandMap, Profile } from "./prompts/profile";
 import { askJson, decide } from "./sarvam";
 import { search } from "./treg";
 
-// Three ideas, the best first.
+// Three ideas, the best first. After the first day, the first one goes on from the last feedback: as one line among many in the prompt, it was forgotten in 6 of 6 tests.
 export async function makeIdeas(
   userId: string | null,
   languageName: string,
   profile: Profile,
   map: BrandMap,
   pastTopics: string[],
-  lastFeedback: string | null,
+  nextFocus: string | null,
+): Promise<Topic[]> {
+  const [next, ideas] = await Promise.all([
+    nextFocus &&
+      inEnglish(userId, languageName, nextFocus).then((wish) =>
+        topicFrom(userId, languageName, profile, map, wish),
+      ),
+    freshIdeas(userId, languageName, profile, map, pastTopics),
+  ]);
+  return next ? [next, ...ideas.filter((idea) => idea.title !== next.title)].slice(0, 3) : ideas;
+}
+
+async function freshIdeas(
+  userId: string | null,
+  languageName: string,
+  profile: Profile,
+  map: BrandMap,
+  pastTopics: string[],
 ): Promise<Topic[]> {
   const found = await search(userId, map.trend_phrase);
   const { ideas } = await askJson<{ ideas: Idea[] }>(
@@ -39,7 +57,6 @@ export async function makeIdeas(
       profile,
       map,
       pastTopics,
-      lastFeedback,
       found.map((page) => page.title),
     ),
   );
@@ -50,8 +67,19 @@ export async function makeIdeas(
 // For topics that do not belong to the brand map.
 export const OTHER_PILLAR = "";
 
-// A topic out of the person's own words. The title stays as they wrote it.
+// The title stays as they wrote it.
 export async function makeOwnTopic(
+  userId: string | null,
+  languageName: string,
+  profile: Profile,
+  map: BrandMap,
+  wish: string,
+): Promise<Topic> {
+  return { ...(await topicFrom(userId, languageName, profile, map, wish)), title: wish };
+}
+
+// A topic out of one sentence.
+async function topicFrom(
   userId: string | null,
   languageName: string,
   profile: Profile,
@@ -73,7 +101,7 @@ export async function makeOwnTopic(
     ideasSchema(pillars, profile.gaps, profile.projects, 1),
     ownTopicMessages(languageName, fits ? profile : null, fits ? map : null, wish),
   );
-  const topic = { ...withProject(ideas[0], profile.projects), title: wish };
+  const topic = withProject(ideas[0], profile.projects);
   if (fits) return topic;
   return {
     ...topic,
@@ -130,12 +158,25 @@ export async function makeLesson(
     ["No.", "Partly.", "Yes."],
   );
   const aboutInvesting = score >= 1;
+  // Everything the prompt of the lesson shows. search_phrase is English already, and our code reads it.
+  const { search_phrase, ...idea } = topic;
+  const { summary, known, goal, phrases } = profile;
+  const person = { summary, known, goal, phrases };
   const [resources, lesson] = await Promise.all([
     pagesFor(userId, topic).catch((error) => {
       console.error(error);
       return [];
     }),
-    writeLesson(userId, languageName, topic, profile, lastFeedback, aboutInvesting),
+    inEnglish(userId, languageName, { idea, person, lastFeedback }).then((now) =>
+      writeLesson(
+        userId,
+        languageName,
+        { ...now.idea, search_phrase },
+        { ...profile, ...now.person },
+        now.lastFeedback,
+        aboutInvesting,
+      ),
+    ),
   ]);
   return { resources, lesson: { ...lesson, about_investing: aboutInvesting } };
 }

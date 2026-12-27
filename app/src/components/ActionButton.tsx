@@ -11,6 +11,8 @@ export function ActionButton({
   method,
   auto,
   disabled,
+  errors,
+  onStart,
   onDone,
   onError,
 }: {
@@ -20,6 +22,8 @@ export function ActionButton({
   method?: "POST" | "PATCH";
   auto?: boolean;
   disabled?: boolean;
+  errors?: Record<string, string>;
+  onStart?: () => void;
   onDone: (reply: unknown) => void;
   onError?: (code: string) => void;
 }) {
@@ -35,6 +39,7 @@ export function ActionButton({
       : label;
 
   async function run() {
+    onStart?.();
     try {
       const reply = await post(url, body, method);
       onDone(reply);
@@ -75,7 +80,7 @@ export function ActionButton({
       </button>
       {errorCode !== null && (
         <p role="alert" className="text-sm font-medium text-foreground">
-          {errorMessages[errorCode] ?? en.errorFailed}
+          {errors?.[errorCode] ?? errorMessages[errorCode] ?? en.errorFailed}
         </p>
       )}
     </div>

@@ -377,7 +377,6 @@ async function main() {
         profile,
         map,
         [],
-        null,
         trendResults.map((r) => r.title),
       ),
     ),

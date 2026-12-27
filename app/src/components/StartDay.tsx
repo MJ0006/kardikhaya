@@ -16,9 +16,12 @@ export function StartDay() {
         const { n } = reply as { n: number };
         router.push(`/day/${n}`);
       }}
-      // Then the profile is not up to date, and the page brings it up to date itself.
+      // Then the profile is not up to date, and only the profile page can bring it up to date.
       onError={(code) => {
-        if (code === "wrong_state") router.refresh();
+        if (code === "wrong_state") {
+          router.push("/profile");
+          router.refresh();
+        }
       }}
     />
   );

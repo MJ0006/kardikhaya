@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ideaList, isAccepted, verdict } from "./days";
+import { hasOtherLetters } from "./languages";
 import { threeBest } from "./pick";
 import { withProject, type Idea, type Topic } from "./prompts/ideas";
 import { addsUp, lessonMessages, lessonSchema, withSum } from "./prompts/lesson";
@@ -13,6 +14,7 @@ describe("isAccepted", () => {
 
   it("returns false when applied is no", () => {
     expect(isAccepted({ feedback: { applied: "no" } })).toBe(false);
+    expect(isAccepted({ feedback: { applied: "waiting" } })).toBe(false);
   });
 
   it("returns true when applied is partly or yes", () => {
@@ -22,17 +24,26 @@ describe("isAccepted", () => {
 });
 
 describe("verdict", () => {
-  it("returns the likelier of partly and yes at 0.69", () => {
-    expect(verdict([0.69, 0.21, 0.1])).toBe("partly");
-    expect(verdict([0.69, 0.1, 0.21])).toBe("yes");
+  it("sends empty words back, also when they sound finished", () => {
+    expect(verdict(0.12, 0.14, 0.73)).toBe("no");
   });
 
-  it("returns no at 0.70", () => {
-    expect(verdict([0.7, 0.2, 0.1])).toBe("no");
+  it("takes the likelier of partly and yes for real work, and yes when both are the same", () => {
+    expect(verdict(0.69, 0.69, 0.18)).toBe("partly");
+    expect(verdict(0.98, 0.05, 0.94)).toBe("yes");
+    expect(verdict(0.98, 0.4, 0.4)).toBe("yes");
+  });
+});
+
+describe("hasOtherLetters", () => {
+  it("finds a word of another language", () => {
+    expect(hasOtherLetters("తెలుగు", "మీరు ప్రతి ఉదయం खासी painting")).toBe(true);
+    expect(hasOtherLetters("English", "Your blouse for the दुल्हन")).toBe(true);
   });
 
-  it("breaks a tie between partly and yes as yes", () => {
-    expect(verdict([0.2, 0.4, 0.4])).toBe("yes");
+  it("allows English words, digits and the shared full stop", () => {
+    expect(hasOtherLetters("বাংলা", "আপনি 1 painting আঁকুন। ₹500")).toBe(false);
+    expect(hasOtherLetters("English", "Your price is ₹500.")).toBe(false);
   });
 });
 

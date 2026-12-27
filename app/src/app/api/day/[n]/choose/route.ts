@@ -1,7 +1,8 @@
-import { ideaList } from "@/lib/days";
+import { ideaList, isAccepted } from "@/lib/days";
 import { HttpError, handle } from "@/lib/http";
 import { languages } from "@/lib/languages";
 import { makeLesson, makeOwnTopic } from "@/lib/make-day";
+import { nextStep, type Feedback } from "@/lib/prompts/feedback";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { Lesson } from "@/lib/prompts/lesson";
 import { withEdits, type BrandMap, type Profile } from "@/lib/prompts/profile";
@@ -71,7 +72,7 @@ export async function POST(
       ideas: Topic[] | null;
       topic: Topic | null;
       lesson: Lesson | null;
-      feedback: unknown;
+      feedback: Feedback | null;
     }[];
     const day = days.find((d) => d.day_number === n);
     if (!day) {
@@ -84,7 +85,8 @@ export async function POST(
     }
 
     const oldLanguage = day.lesson?.language;
-    if (day.lesson !== null && oldLanguage === lang.code) {
+    // An accepted day stays as it was, also after a change of language.
+    if (day.lesson !== null && (oldLanguage === lang.code || isAccepted(day))) {
       return { ok: true };
     }
 
@@ -120,17 +122,13 @@ export async function POST(
     }
 
     const previousDay = days.find((d) => d.day_number === n - 1);
-    const lastFeedback =
-      previousDay && previousDay.feedback != null
-        ? JSON.stringify(previousDay.feedback)
-        : null;
 
     const { lesson, resources } = await makeLesson(
       userId,
       lang.name,
       topic,
       profile,
-      lastFeedback,
+      nextStep(previousDay?.feedback),
     );
 
     const save = admin

@@ -44,6 +44,33 @@ function TextList({
   );
 }
 
+function DoneLinks({
+  days,
+}: {
+  days: { day_number: number; topic: Pick<Topic, "title" | "pillar"> }[];
+}) {
+  if (days.length === 0) return null;
+
+  return (
+    <ul className="flex flex-col gap-1">
+      {days.map((d) => (
+        <li key={d.day_number}>
+          <Link
+            href={`/day/${d.day_number}`}
+            className="inline-flex min-h-11 max-w-full items-center py-2 text-base font-semibold text-foreground underline underline-offset-4 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <span className="min-w-0 wrap-break-word">
+              {en.dayDone
+                .replace("{n}", String(d.day_number))
+                .replace("{title}", d.topic.title)}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 async function ProfileSession() {
   const userId = await getUserId();
   if (!userId) {
@@ -83,12 +110,16 @@ async function ProfileSession() {
   const days = (dayRows ?? []) as {
     day_number: number;
     ideas: Topic[] | null;
-    topic: { title: string } | null;
-    feedback: { applied: Applied } | null;
+    topic: Pick<Topic, "title" | "pillar"> | null;
+    feedback: { applied: Applied | "waiting" } | null;
   }[];
   const lastDay = days.at(-1) ?? null;
   const openDay = lastDay && !isAccepted(lastDay) ? lastDay : null;
   const keptIdeas = ideaList(days.filter((d) => d.topic !== null));
+  const acceptedDays = days.filter(
+    (d): d is typeof d & { topic: Pick<Topic, "title" | "pillar"> } =>
+      d.topic !== null && isAccepted(d),
+  );
 
   const language = row.language as LanguageCode;
   const topics = (row.topics ?? null) as string[] | null;
@@ -96,6 +127,12 @@ async function ProfileSession() {
   const map = (row.map ?? null) as BrandMap | null;
   const skillEdit = (row.skill_edit ?? null) as string | null;
   const goalEdit = (row.goal_edit ?? null) as string | null;
+  const pillarNames = new Set(
+    (map?.pillars ?? []).map((p) => p.name).filter(Boolean),
+  );
+  const otherDays = acceptedDays.filter(
+    (d) => !d.topic.pillar || !pillarNames.has(d.topic.pillar),
+  );
 
   const used = answers.filter((a) => a.answer !== null).length;
   const hasNew = profile === null || row.built_from < used;
@@ -228,8 +265,22 @@ async function ProfileSession() {
                       </li>
                     ))}
                   </ul>
+                  <DoneLinks
+                    days={acceptedDays.filter(
+                      (d) =>
+                        Boolean(pillar.name) && d.topic.pillar === pillar.name,
+                    )}
+                  />
                 </div>
               ))}
+              {otherDays.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  <h3 className="text-base font-semibold text-foreground">
+                    {en.mapOther}
+                  </h3>
+                  <DoneLinks days={otherDays} />
+                </div>
+              )}
             </div>
           </div>
 

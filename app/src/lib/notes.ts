@@ -48,7 +48,7 @@ export function splitText(text: string, max: number): string[] {
 }
 
 export async function condense(
-  userId: string,
+  userId: string | null,
   text: string,
   question: string,
   languageName: string,

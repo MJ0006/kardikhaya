@@ -1,4 +1,4 @@
-import { SarvamAI, SarvamAIClient, SarvamAIError } from "sarvamai";
+import { SarvamAI, SarvamAIClient, SarvamAIError, SarvamAITimeoutError } from "sarvamai";
 import { languages, type LanguageCode } from "./languages";
 import { spend, spendMore } from "./spend";
 
@@ -18,6 +18,8 @@ function getClient(): SarvamAIClient {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const TEXT_RUPEES = 0.15;
+// A text takes 1 to 10 seconds, but about one call in some hundreds never comes back.
+const TEXT_TIMEOUT_S = 25;
 const VOICE_RUPEES_PER_SECOND = 0.01;
 const DOC_POLL_MS = 5_000;
 const DOC_TIMEOUT_MS = 4 * 60 * 1_000;
@@ -68,7 +70,7 @@ export async function askJson<T>(
         stop: ["\n"],
         messages: asked,
         response_format: { type: "json_schema", json_schema: { name, schema, strict: true } },
-      });
+      }, { timeoutInSeconds: TEXT_TIMEOUT_S });
       if (userId !== null && res.usage) {
         // Very long answers cost more than the usual price.
         const { prompt_tokens, completion_tokens } = res.usage;
@@ -77,6 +79,8 @@ export async function askJson<T>(
       return JSON.parse(res.choices[0]?.message.content ?? "") as T;
     } catch (err) {
       if (attempt === 5) throw err;
+      // The page waits 90 seconds, which is enough for three.
+      if (err instanceof SarvamAITimeoutError && attempt < 3) continue;
       if (err instanceof SyntaxError) {
         // Sarvam bills a broken answer, but not a refused call.
         paid = false;

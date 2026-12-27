@@ -41,7 +41,11 @@ async function postTreg(
     const dollars = Number(res.headers.get("x-treg-cost-micro")) / 1_000_000;
     await spendMore(userId, "web", dollars * RUPEES_PER_DOLLAR - WEB_RUPEES);
   }
-  if (!res.ok) return null;
+  if (!res.ok) {
+    // 402 means that the account is empty. Without this line nobody noticed that lessons had no links any more.
+    console.error(`treg answered ${res.status}`);
+    return null;
+  }
 
   const data: unknown = await res.json();
   if (typeof data !== "object" || data === null) return null;

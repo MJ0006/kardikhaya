@@ -2,9 +2,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ChooseTopic, type IdeaCard } from "@/components/ChooseTopic";
+import { FeedbackBox } from "@/components/FeedbackBox";
+import { StartDay } from "@/components/StartDay";
+import { SubmitForm } from "@/components/SubmitForm";
 import { WriteLesson } from "@/components/WriteLesson";
-import { ideaList } from "@/lib/days";
+import { ideaList, isAccepted } from "@/lib/days";
 import type { Page } from "@/lib/pick";
+import type { Feedback } from "@/lib/prompts/feedback";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { Lesson, RecordHow } from "@/lib/prompts/lesson";
 import { createClient, getUserId } from "@/lib/supabase/server";
@@ -14,6 +18,13 @@ const recordLabels: Record<RecordHow, string> = {
   camera: en.recordCamera,
   screen: en.recordScreen,
   hands: en.recordHands,
+};
+
+const feedbackHeadings: Record<Feedback["applied"], string> = {
+  yes: en.feedbackYes,
+  partly: en.feedbackPartly,
+  no: en.feedbackNo,
+  waiting: en.feedbackWaiting,
 };
 
 function parseDayNumber(raw: string): number | null {
@@ -48,7 +59,9 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
     await Promise.all([
       supabase
         .from("days")
-        .select("day_number, ideas, topic, resources, lesson")
+        .select(
+          "day_number, ideas, topic, resources, lesson, submission, link, own_task, feedback",
+        )
         .eq("user_id", userId)
         .order("day_number", { ascending: true }),
       supabase
@@ -66,6 +79,10 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
     topic: Topic | null;
     resources: Page[] | null;
     lesson: Lesson | null;
+    submission: string | null;
+    link: string | null;
+    own_task: string | null;
+    feedback: Feedback | null;
   }[];
   const day = days.find((d) => d.day_number === n);
   if (!day) {
@@ -110,11 +127,12 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
   }
 
   const links = day.resources ?? [];
-  const { lesson } = day;
+  const { lesson, feedback } = day;
+  const accepted = isAccepted(day);
 
   return (
     <div className="flex flex-col gap-4">
-      {lesson.language !== profile?.language && (
+      {!accepted && lesson.language !== profile?.language && (
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
           <p className="text-base leading-relaxed text-foreground">
             {en.lessonOldLanguage}
@@ -237,7 +255,120 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
         </ul>
       </section>
 
-      <p className="text-sm leading-relaxed text-muted">{en.keepWork}</p>
+      <FeedbackBox
+        answered={
+          feedback && feedback.applied !== "waiting" ? feedback.sent : null
+        }
+      >
+        {feedback && (
+          <>
+            <h2
+              id="feedback-title"
+              className="text-xl font-bold leading-snug tracking-tight text-foreground"
+            >
+              {feedbackHeadings[feedback.applied]}
+            </h2>
+
+            {(feedback.applied === "yes" || feedback.applied === "partly") && (
+              <>
+                {feedback.worked && (
+                  <div className="flex flex-col gap-1">
+                    <h3 className="text-sm font-semibold uppercase tracking-wider text-muted">
+                      {en.feedbackWorked}
+                    </h3>
+                    <p className="wrap-break-word text-base leading-relaxed text-foreground first-letter:uppercase">
+                      {feedback.worked}
+                    </p>
+                  </div>
+                )}
+                {feedback.fix && (
+                  <div className="flex flex-col gap-1">
+                    <h3 className="text-sm font-semibold uppercase tracking-wider text-muted">
+                      {en.feedbackFix}
+                    </h3>
+                    <p className="wrap-break-word text-base leading-relaxed text-foreground first-letter:uppercase">
+                      {feedback.fix}
+                    </p>
+                  </div>
+                )}
+                {feedback.next_focus && (
+                  <div className="flex flex-col gap-1">
+                    <h3 className="text-sm font-semibold uppercase tracking-wider text-muted">
+                      {en.feedbackNext}
+                    </h3>
+                    <p className="wrap-break-word text-base leading-relaxed text-foreground first-letter:uppercase">
+                      {feedback.next_focus}
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+
+            {feedback.applied === "no" &&
+              (feedback.fix ? (
+                <p className="wrap-break-word text-base leading-relaxed text-foreground first-letter:uppercase">
+                  {feedback.fix}
+                </p>
+              ) : (
+                feedback.unread && (
+                  <p className="text-base leading-relaxed text-foreground">
+                    {en.linkUnread}
+                  </p>
+                )
+              ))}
+
+            {feedback.unread && (feedback.worked || feedback.fix) && (
+              <p className="text-sm leading-relaxed text-muted">
+                {en.linkSkipped}
+              </p>
+            )}
+
+            <details className="rounded-xl border border-border bg-background">
+              <summary className="min-h-11 cursor-pointer px-4 py-2.5 text-sm font-semibold leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                {en.workSent}
+              </summary>
+              <div className="flex flex-col gap-3 px-4 pb-4 pt-1">
+                {day.own_task && (
+                  <p className="wrap-break-word text-sm leading-relaxed text-muted">
+                    {day.own_task}
+                  </p>
+                )}
+                {day.submission && (
+                  <p className="whitespace-pre-wrap wrap-break-word text-base leading-relaxed text-foreground">
+                    {day.submission}
+                  </p>
+                )}
+                {day.link && (
+                  <a
+                    href={day.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-11 max-w-full items-center break-all text-base font-semibold text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    {day.link}
+                  </a>
+                )}
+              </div>
+            </details>
+          </>
+        )}
+      </FeedbackBox>
+
+      {accepted ? (
+        <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-xl font-bold tracking-tight text-foreground">
+              {en.nextDayTitle}
+            </h2>
+            <p className="text-base leading-relaxed text-muted">
+              {en.nextDayHint}
+            </p>
+          </div>
+          <StartDay />
+        </section>
+      ) : (
+        <SubmitForm userId={userId} n={n} seen={feedback?.sent ?? null} />
+      )}
     </div>
   );
 }

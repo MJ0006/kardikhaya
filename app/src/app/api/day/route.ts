@@ -1,7 +1,8 @@
-import { isAccepted, type Applied } from "@/lib/days";
+import { isAccepted } from "@/lib/days";
 import { HttpError, handle } from "@/lib/http";
 import { languages } from "@/lib/languages";
 import { makeIdeas } from "@/lib/make-day";
+import type { Feedback } from "@/lib/prompts/feedback";
 import { withEdits, type BrandMap, type Profile } from "@/lib/prompts/profile";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -31,7 +32,7 @@ export async function POST() {
     const days = (dayRows ?? []) as {
       day_number: number;
       topic: { title: string } | null;
-      feedback: { applied: Applied } | null;
+      feedback: Feedback | null;
     }[];
     const last = days.at(-1) ?? null;
     if (last && !isAccepted(last)) {
@@ -51,8 +52,6 @@ export async function POST() {
     const pastTopics = days
       .map((day) => day.topic?.title)
       .filter((title): title is string => typeof title === "string" && title.length > 0);
-    const lastFeedback =
-      last && last.feedback != null ? JSON.stringify(last.feedback) : null;
 
     const ideas = await makeIdeas(
       userId,
@@ -60,7 +59,7 @@ export async function POST() {
       withEdits(row.profile as Profile, row),
       row.map as BrandMap,
       pastTopics,
-      lastFeedback,
+      last?.feedback?.next_focus ?? null,
     );
 
     // Whoever changed the language in the meantime would get ideas in the old one.

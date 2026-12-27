@@ -115,7 +115,6 @@ export function ideasMessages(
   profile: Profile,
   map: BrandMap,
   pastTopics: string[],
-  lastFeedback: string | null,
   webTitles: string[],
 ): SarvamAI.ChatCompletionRequestMessage[] {
   const pastBlock = pastTopics.length > 0 ? pastTopics.join("\n") : "(none)";
@@ -137,9 +136,6 @@ ${JSON.stringify(map)}
 <past_topics>
 ${pastBlock}
 </past_topics>
-<last_feedback>
-${lastFeedback ?? "(none)"}
-</last_feedback>
 <web_titles>
 ${webBlock}
 </web_titles>
