@@ -20,10 +20,7 @@ export function projectLabel(project: Project): string {
 
 // What the model writes. The label lets the code sort out what it mixes up.
 type RawProject = { name: string; for_whom: string };
-export type RawProfile = Pick<
-  Profile,
-  "first_name" | "interests" | "skill_focus" | "brand"
-> & {
+export type RawProfile = Pick<Profile, "first_name" | "interests" | "skill_focus"> & {
   main_activity: RawProject;
   projects: (RawProject & { whose: "their own" | "somebody else's" })[];
 };
@@ -138,10 +135,6 @@ export const profileSchema = {
     },
     interests: { type: "array", items: text, maxItems: 5 },
     skill_focus: text,
-    brand: {
-      type: "string",
-      enum: ["personal", "company", "both", "none"],
-    },
   },
   required: [
     "first_name",
@@ -149,7 +142,6 @@ export const profileSchema = {
     "projects",
     "interests",
     "skill_focus",
-    "brand",
   ],
   additionalProperties: false,
 };
@@ -172,7 +164,6 @@ ${facts.join("\n")}
 
 The facts are about one person, spoken to them: "you" is this person. Fill in the fields.
 - first_name: their first name, when they say it in <who_they_are>. Otherwise an empty string.
-- brand: personal, company, both, or none. Write none when they did not say what people should know them by.
 - main_activity: the one thing they spend most of their time on. name: 2 to 6 words that say what they do, never the name of an app or a company. for_whom: who gets something from it, in 1 to 8 words.
 - projects: go through all facts and list every work, site, product, service or shop they talk about, up to 5, each with a name of 2 to 6 words and for_whom, the people who read, use or buy it, in 1 to 8 words. A site for one group and a service for another are two projects, even when they use the same skill for both. One shop or service is one project under one name, with everything they made, tried or changed there. Never put two groups into one for_whom. What they only want to learn or find interesting is not a project. An empty list when there is none.
   whose: "their own" only when they made it, run it or are paid for it. An app, exchange, website or company that they only use is "somebody else's".

@@ -84,8 +84,9 @@ it("puts the facts into the profile word for word", () => {
       { ...none, gaps: 0.8, known: 0.3, project: 0 },
       { ...none, tried: 0.9 },
       { ...none, goal: 0.9 },
-    ]),
+    ], "personal"),
   ).toMatchObject({
+    brand: "personal",
     facts,
     summary: "You are Meena. You want to sell.",
     known: ["You paint."],
@@ -99,7 +100,7 @@ it("puts the facts into the profile word for word", () => {
 it("always has something that is hard, because the ideas start from it", () => {
   const raw = { main_activity: { name: "Driving", for_whom: "passengers" }, projects: [] } as unknown as RawProfile;
   const facts = ["You drive.", "English is new to you."];
-  const profile = toProfile(raw, { facts, phrases: [] }, [none, { ...none, gaps: 0.4 }]);
+  const profile = toProfile(raw, { facts, phrases: [] }, [none, { ...none, gaps: 0.4 }], "none");
   expect(profile.gaps).toEqual(["English is new to you."]);
   expect(profile.projects).toEqual([{ name: "Driving", for_whom: "passengers", experience: "" }]);
 });
@@ -113,7 +114,7 @@ it("keeps their own work, and their main activity when they have none", () => {
 
   raw.projects = [used, blog];
   const sorted = [{ ...none, project: 0 }, { ...none, project: 1 }];
-  const profile = toProfile(raw, { facts: ["You use CoinDCX.", "You write."], phrases: [] }, sorted);
+  const profile = toProfile(raw, { facts: ["You use CoinDCX.", "You write."], phrases: [] }, sorted, "none");
   expect(profile.projects).toEqual([{ name: "My blog", for_whom: "friends", experience: "You write." }]);
 });
 

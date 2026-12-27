@@ -1,8 +1,9 @@
 import { factsFrom } from "./facts";
-import type { Answer } from "./interview";
+import { fixedQuestions, type Answer } from "./interview";
 import {
   profileMessages,
   profileSchema,
+  type BrandType,
   type Facts,
   type Profile,
   type Project,
@@ -71,6 +72,32 @@ async function sortFacts(
   });
 }
 
+const NAME_QUESTIONS = Object.values(fixedQuestions.direction).map((questions) => questions[1]);
+const BRANDS: Record<BrandType, string> = {
+  personal: "Their own name.",
+  company: "The name of a business, shop, site or channel.",
+  both: "Both, their own name and the name of a business.",
+  none: "They did not say, or do not know yet.",
+};
+
+// Only their own answer to this one question. Next to other facts, "my boutique" became "both", and "My own name." told back without its question became "none".
+export async function brandOf(userId: string | null, answers: Answer[]): Promise<BrandType> {
+  const told = answers.find((a) => NAME_QUESTIONS.includes(a.question));
+  if (!told) return "none";
+  const { brand } = await judge(
+    userId,
+    { question: told.question, answer: told.notes ?? told.answer },
+    {
+      brand: {
+        type: "choice",
+        instructions: "By which name does this person want to be known?",
+        criteria: BRANDS,
+      },
+    },
+  );
+  return brand?.type === "choice" ? (brand.choice as BrandType) : "none";
+}
+
 // What they only use belongs to somebody else. Whoever has nothing of their own gets their main activity.
 export function worksOf(raw: RawProfile): RawProfile["projects"] {
   return raw.projects.some((p) => p.whose === "their own")
@@ -82,6 +109,7 @@ export function toProfile(
   raw: RawProfile,
   { facts, phrases }: Facts,
   sorted: Sorted[],
+  brand: BrandType,
 ): Profile {
   const all = facts.map((fact, i) => ({ fact, i, ...sorted[i] }));
   const best = (list: List, limit: number, most: number) =>
@@ -122,7 +150,7 @@ export function toProfile(
     interests: raw.interests,
     goal: goal.join(" "),
     skill_focus: raw.skill_focus,
-    brand: raw.brand,
+    brand,
     phrases,
   };
 }
@@ -133,12 +161,15 @@ export async function makeProfile(
   languageName: string,
   answers: Answer[],
 ): Promise<Profile> {
-  const told = await factsFrom(userId, languageName, answers);
+  const [told, brand] = await Promise.all([
+    factsFrom(userId, languageName, answers),
+    brandOf(userId, answers),
+  ]);
   const raw = await askJson<RawProfile>(
     userId,
     "profile",
     profileSchema,
     profileMessages(languageName, answers[0], told.facts),
   );
-  return toProfile(raw, told, await sortFacts(userId, told.facts, worksOf(raw)));
+  return toProfile(raw, told, await sortFacts(userId, told.facts, worksOf(raw)), brand);
 }
