@@ -1,5 +1,6 @@
 import type { Idea, Topic } from "./prompts/ideas";
-import { decideAll } from "./sarvam";
+import type { Lesson } from "./prompts/lesson";
+import { decide, decideAll } from "./sarvam";
 import { search } from "./treg";
 
 export type Page = { title: string; url: string };
@@ -129,6 +130,21 @@ export async function misusesNumbers(
   );
   // 9 examples with this fault scored 1.5 to 3.3 on both together, 16 without it 0.1 to 1.2.
   return scores[0] + scores[1] >= 1.4;
+}
+
+// A customer's reply or a whole new app cannot be had in half an hour.
+export async function isTooMuch(
+  userId: string | null,
+  { task, steps, done_when }: Pick<Lesson, "task" | "steps" | "done_when">,
+): Promise<boolean> {
+  const { score } = await decide(
+    userId,
+    { task, steps, finished_when: done_when },
+    "Can this person finish all of this alone in about 30 minutes today, without waiting for somebody's answer?",
+    ["Yes.", "Perhaps.", "No."],
+  );
+  // "1 saved review from a couple" and "Build 1 ai app today" scored 1.2 to 1.7, tasks for one sitting 0.1 to 1.1.
+  return score >= 1.2;
 }
 
 function numbered(texts: string[]): Record<string, string> {

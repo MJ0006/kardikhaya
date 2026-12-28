@@ -48,6 +48,9 @@ export function isAboutPrice(topic: Topic): boolean {
 
 export function lessonSchema(topic: Topic) {
   const properties = {
+    // Filled in first, so that the lesson leads to one task. Written after the method, it asked for the whole method at once: a list, 5 emails and a spreadsheet.
+    // Not in a lesson about a price, whose task was always small: 6 of 10 examples then added hours to money.
+    ...(!isAboutPrice(topic) && { task: text }),
     opening: paragraph,
     parts: { type: "array", items: paragraph, minItems: 2, maxItems: 4 },
     why: paragraph,
@@ -60,6 +63,7 @@ export function lessonSchema(topic: Topic) {
     mistake: paragraph,
     today: paragraph,
     steps: { type: "array", items: text, minItems: 3, maxItems: 5 },
+    // When it stands above already, it keeps that place.
     task: text,
     minutes: { type: "integer", minimum: 15, maximum: 120 },
     done_when: text,
@@ -150,7 +154,19 @@ This lesson is about investing, and people can lose their money. Teach how to lo
   const example = alone
     ? "the method done once from start to finish on an everyday example."
     : `the method done once from start to finish on their own work from <project>, for ${about.for_whom}.`;
-  const sum = isAboutPrice(topic)
+  const price = isAboutPrice(topic);
+  const oneTask = price
+    ? ""
+    : `- task: one thing that they make or do today with this method on their own real work, and that leaves something they can show. They can finish it alone in about 30 minutes. 1 short sentence with one verb.
+`;
+  const work = price
+    ? `- steps: 3 to 5 steps for the task, without numbers in front.
+- task: one task on their own real work that uses this method and leaves something they can show.`
+    : "- steps: 3 to 5 steps that they do themselves today, without numbers in front. The last one finishes the task.";
+  const done = price
+    ? "what they have in front of them when the task is done."
+    : "what they see in front of them the moment they finish their own last step, before anybody has answered. 1 sentence.";
+  const sum = price
     ? `
 - made_of: what the price in the example is made of when it is worked out as in parts, each with its amount.
 - sum: the same as one calculation with its result, in digits.`
@@ -178,16 +194,15 @@ ${lastFeedback ?? "(none)"}
 </last_feedback>
 
 Write the lesson for the chosen idea. It teaches the method in learn, which is new to them; what stands in known they can do already. Talk to them with "you", warmly and plainly, like a good teacher at their table.
-- opening: ${opening} 2 or 3 sentences.
+${oneTask}- opening: ${opening} 2 or 3 sentences.
 - parts: the method in 2 to 4 parts, in the order in which they are done. Each one says what to do and how to do it well, in 1 or 2 sentences.
 - why: why this method works. 1 sentence.${sum}
 - example: ${example}${sum && " It says each amount in sum and what it is for."} It has the real words and numbers in it. 3 to 6 sentences.
 - mistake: what beginners get wrong with this method, how to notice it and how to put it right. 2 to 4 sentences.
-- today: what they do today, and how they can see for themselves that it worked. 2 or 3 sentences.${warning}
-- steps: 3 to 5 steps for the task, without numbers in front.
-- task: one task on their own real work that uses this method and leaves something they can show.
+- today: ${price ? "what they do today" : "how they do the task today"}, and how they can see for themselves that it worked. 2 or 3 sentences.${warning}
+${work}
 - minutes: how long the task takes, from 15 to 120.
-- done_when: what they have in front of them when the task is done.
+- done_when: ${done}
 - submit_as: choose from text, voice, link, image, document.
 - record: 1 to 3 things to film while doing the task (camera, screen, or hands).${investingRules}`,
     },

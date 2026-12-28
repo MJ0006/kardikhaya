@@ -69,8 +69,17 @@ describe("the lesson", () => {
 
   // The model repeated such words to the reader: "You do not add other offers", "for example" in a Telugu sentence.
   it("is asked for without forbidding anything and without words to copy", () => {
-    const asked = lessonMessages("Telugu", topic, profile, null, false)[1].content as string;
-    expect(asked).not.toMatch(/\b(never|do not|don't|must not|avoid|without)\b(?! numbers in front)|for example|such as/i);
+    for (const search_phrase of [topic.search_phrase, "sew a blouse"]) {
+      const asked = lessonMessages("Telugu", { ...topic, search_phrase }, profile, null, false)[1].content as string;
+      expect(asked).not.toMatch(/\b(never|do not|don't|must not|avoid|without)\b(?! numbers in front)|for example|such as/i);
+    }
+  });
+
+  // Written last, the task asked for the whole method at once. Written first in a lesson about a price, the example added hours to money.
+  it("starts with its task, and only a lesson about a price has it near the end", () => {
+    const order = (search_phrase: string) => lessonSchema({ ...topic, search_phrase }).required;
+    expect(order("sew a blouse")[0]).toBe("task");
+    expect(order(topic.search_phrase).indexOf("task")).toBe(order(topic.search_phrase).indexOf("steps") + 1);
   });
 });
 

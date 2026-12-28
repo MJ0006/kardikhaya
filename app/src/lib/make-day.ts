@@ -1,6 +1,6 @@
 import { inEnglish } from "./in-english";
 import { hasOtherLetters, hasOwnLetters } from "./languages";
-import { misusesNumbers, pagesFor, pickIdeas, type Page } from "./pick";
+import { isTooMuch, misusesNumbers, pagesFor, pickIdeas, type Page } from "./pick";
 import { system } from "./prompts/common";
 import {
   ideasMessages,
@@ -167,7 +167,7 @@ Say the same in ${languageName}:
   return { ...topic, ...now, first_title };
 }
 
-// A lesson about a price is written again when its sum is wrong. After the fourth time, or when the check itself fails, the lesson counts as it is.
+// A lesson about a price is written again when its sum is wrong, and any other when its task is too much for one sitting. After the fourth time, or when the check itself fails, the lesson counts as it is.
 async function writeLesson(
   userId: string | null,
   languageName: string,
@@ -183,20 +183,22 @@ async function writeLesson(
       lessonSchema(topic),
       lessonMessages(languageName, topic, profile, lastFeedback, aboutInvesting),
     );
+  const about_price = isAboutPrice(topic);
   let raw = await write();
-  if (!isAboutPrice(topic)) return toLesson(raw);
   try {
     for (let again = 0; again < 3; again++) {
-      const right =
-        addsUp(raw.sum ?? "", raw.example) &&
-        !(await misusesNumbers(userId, topic, toLesson(raw).paragraphs[2]));
-      if (right) break;
+      const lesson = toLesson(raw);
+      const wrong = about_price
+        ? !addsUp(raw.sum ?? "", raw.example) ||
+          (await misusesNumbers(userId, topic, lesson.paragraphs[2]))
+        : await isTooMuch(userId, lesson);
+      if (!wrong) break;
       raw = await write();
     }
   } catch (error) {
     console.error(error);
   }
-  return { ...toLesson(raw), about_price: true };
+  return { ...toLesson(raw), ...(about_price && { about_price }) };
 }
 
 // Without links the lesson is still a lesson, so a failed search never stops it.
