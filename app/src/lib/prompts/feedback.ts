@@ -49,6 +49,8 @@ export const PHOTO_HEAD = "What a photo shows:";
 const hasPhoto = (work: string) => work.includes(PHOTO_HEAD);
 const HEADS = /^(Web page|Document) .*:$/gm;
 export const hasPage = (work: string) => work.search(HEADS) !== -1;
+// A web page has words of the website too. 11 of 15 texts about GitHub pages praised "You can’t perform that action at this time.", so a page is told and never quoted, like a photo.
+const pagesIn = (work: string) => work.match(/^Web page .*:$/gm)?.length ?? 0;
 
 const MAX_PAGES = 5;
 
@@ -105,7 +107,7 @@ export function feedbackSchema(
             }),
       }
     : {
-        ...(hasPhoto(work)
+        ...(hasPhoto(work) || pagesIn(work) > 0
           ? { shown: text }
           : {
               // One of their own sentences, because a copied one lost its commas or came back translated.
@@ -204,9 +206,12 @@ export function feedbackMessages(
 ${
   hasPhoto(work)
     ? `- shown: what proves best in <work> that they used the method, told to them with "you": its numbers, words or things, and whether it is in their photo, their document or their own text. 1 sentence of at most 20 words.`
-    : "- seen: the sentence from <work> that shows best how they used the method."
+    : pagesIn(work) > 0
+      ? // Asked for what proves the method, it praised an email and a spreadsheet from <task> that nobody had sent, in 7 of 10 texts.
+        `- shown: what this person made, as <work> shows it, told to them with "you": ${pagesIn(work) > 1 ? "the name of each thing, and one thing that one of them does or says. 1 or 2 sentences." : "its name, and one thing that it does or says. 1 sentence."}`
+      : "- seen: the sentence from <work> that shows best how they used the method."
 }
-- good: what is good about this, and what that does for ${topic.about.for_whom}. 1 or 2 sentences.${
+- good: what is good about ${pagesIn(work) > 0 && !hasPhoto(work) ? "what you named in shown" : "this"}, and what that does for ${topic.about.for_whom}. 1 or 2 sentences.${
         told.length > 0
           ? `
 - compared: how far they are now, next to how far they were before this lesson: first the one thing from <told_before> that they could not do, had not done or did in another way, without its numbers, then what <work> shows now. Kind, never a reproach. 1 sentence.`

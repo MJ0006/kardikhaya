@@ -78,8 +78,14 @@ it("opens the links in the text too, each one once, and five at most", () => {
 
 it("does not quote a bare address", () => {
   const seen = (work: string) => (feedbackSchema("English", as("yes"), work).properties as Record<string, { enum?: string[] }>).seen.enum;
-  expect(seen("https://c.d/x\nI built these 3 apps for myself.\n\nWeb page https://c.d/x:\nIt writes down every change.")).toEqual(["I built these 3 apps for myself.", "It writes down every change."]);
+  expect(seen("https://c.d/x\nI built these 3 apps for myself.")).toEqual(["I built these 3 apps for myself."]);
   expect(seen("https://c.d/x")).toEqual(["https://c.d/x"]);
+});
+
+it("tells what a web page shows and never quotes it, because the website has words of its own", () => {
+  const { properties } = feedbackSchema("English", as("yes"), "Here is my app.\n\nWeb page https://c.d/x:\nYou can’t perform that action at this time.");
+  expect(properties).toHaveProperty("shown");
+  expect(properties).not.toHaveProperty("seen");
 });
 
 it("says what was seen in a page that does not show the task", () => {
