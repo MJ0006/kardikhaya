@@ -133,6 +133,36 @@
       "worked": "You wrote 6 hours x 100 = 600 and paint + paper 180 and price 780 on the note next to the painting. This gives buyers 1 real number. It helps locals see your hidden work.",
       "fix": "You did not list the paint cost and paper cost as 2 separate amounts. You can write paint 100 and paper 80 and add them to 180 before adding the 600.",
       "next_focus": "Add paint and paper costs as 2 separate line items."
+    },
+    "posts": {
+      "x_post": "I timed my painting of Umiam lake and added paint and paper costs to set 1 price.",
+      "x_thread": [
+        "I wanted to learn how to set 1 real price for my watercolour hills pictures. This turns hidden work into 1 number buyers can see.",
+        "I took the small painting of Umiam lake and timed the sky for 2 hours, the hills for 3 hours and the lake for 1 hour. I wrote the sum on a paper and put it next to the painting. My neighbour looked at it and said the price is too low.",
+        "Pick 1 watercolour hills picture from your trunk. Time each part and add the paint and paper costs to get 1 price."
+      ],
+      "threads": "I took the small painting of Umiam lake. I timed the sky for 2 hours, the hills for 3 hours and the lake for 1 hour. I wrote 6 hours x 100 = 600, paint + paper 180, price 780 on a paper and put it next to the painting. My neighbour looked at it and said the price is too low. How do you set 1 price for your work?",
+      "instagram_caption": "My neighbour said my price of 780 for the Umiam lake painting is too low. I timed the sky for 2 hours, the hills for 3 hours and the lake for 1 hour. I wrote 6 hours x 100 = 600, paint + paper 180, price 780 on a paper. You can turn your hidden work into 1 real number that buyers can see.",
+      "image_text": "My neighbour looked at my price card and said it is too low!"
+    },
+    "video": {
+      "shots": [
+        {
+          "show": null,
+          "say": "I wanted to learn how to set 1 price for 1 watercolour hills picture. It is good because it turns hidden work into 1 real number buyers can see.",
+          "seconds": 12
+        },
+        {
+          "show": "my hands writing the price",
+          "say": "I took the small painting of Umiam lake and timed myself with the kitchen clock. The sky took 2 hours, the hills 3 hours and the lake 1 hour. I wrote the sum on a paper and put it next to the painting. The price became 780. My neighbour said the price is too low.",
+          "seconds": 21
+        },
+        {
+          "show": null,
+          "say": "You should pick 1 painting from your trunk and time every part with a kitchen clock.",
+          "seconds": 7
+        }
+      ]
     }
   },
   "next": [

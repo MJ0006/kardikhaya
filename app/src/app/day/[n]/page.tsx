@@ -6,6 +6,9 @@ import { ChooseTopic, type IdeaCard } from "@/components/ChooseTopic";
 import { FeedbackBox } from "@/components/FeedbackBox";
 import { FeedbackView } from "@/components/FeedbackView";
 import { LessonView } from "@/components/LessonView";
+import { MakeContent } from "@/components/MakeContent";
+import { PostsView } from "@/components/PostsView";
+import { ScriptReader } from "@/components/ScriptReader";
 import { StartDay } from "@/components/StartDay";
 import { SubmitForm } from "@/components/SubmitForm";
 import { WriteLesson } from "@/components/WriteLesson";
@@ -13,6 +16,7 @@ import { hasOldFacts, ideaList, isAccepted } from "@/lib/days";
 import { fileLinks } from "@/lib/file-links";
 import type { SentFile } from "@/lib/file-types";
 import type { Page } from "@/lib/pick";
+import type { Posts, Video } from "@/lib/prompts/content";
 import type { Feedback } from "@/lib/prompts/feedback";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { Lesson } from "@/lib/prompts/lesson";
@@ -52,7 +56,7 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
       supabase
         .from("days")
         .select(
-          "day_number, ideas, topic, resources, lesson, submission, link, files, own_task, feedback",
+          "day_number, ideas, topic, resources, lesson, submission, link, files, own_task, feedback, posts, video",
         )
         .eq("user_id", userId)
         .order("day_number", { ascending: true }),
@@ -76,6 +80,8 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
     files: SentFile[] | null;
     own_task: string | null;
     feedback: Feedback | null;
+    posts: Posts | null;
+    video: Video | null;
   }[];
   const day = days.find((d) => d.day_number === n);
   if (!day) {
@@ -216,6 +222,35 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
           </>
         )}
       </FeedbackBox>
+
+      {accepted && (
+        <section className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-5">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-xl font-bold tracking-tight text-foreground">
+              {en.contentTitle}
+            </h2>
+            <p className="text-base leading-relaxed text-muted">
+              {en.contentHint}
+            </p>
+          </div>
+          {day.posts ? (
+            <PostsView
+              posts={day.posts}
+              day={dayLabel}
+              title={en.postsTitle}
+            />
+          ) : (
+            <MakeContent n={n} kind="posts" />
+          )}
+          <div className="flex flex-col gap-3 border-t border-border pt-5">
+            {day.video ? (
+              <ScriptReader video={day.video} title={en.videoTitle} />
+            ) : (
+              <MakeContent n={n} kind="video" />
+            )}
+          </div>
+        </section>
+      )}
 
       {accepted ? (
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">

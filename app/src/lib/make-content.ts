@@ -1,0 +1,237 @@
+import { cutTo, LIMITS, secondsOf, trimShots, type Shot } from "./fit";
+import { inEnglish } from "./in-english";
+import { hasOtherLetters, hasOwnLetters } from "./languages";
+import {
+  namesMessages,
+  namesSchema,
+  postsMessages,
+  postsSchema,
+  recordedParts,
+  videoMessages,
+  videoSchema,
+  type Posts,
+  type RawNames,
+  type RawPosts,
+  type RawVideo,
+  type Source,
+  type Video,
+} from "./prompts/content";
+import { tidy } from "./prompts/feedback";
+import { askJson, judge } from "./sarvam";
+
+const KINDS = {
+  happened: "It tells what the writer did, or what happened.",
+  wish: "It tells what the writer wanted to learn, or what that is good for.",
+  tip: "It tells the readers what they can do.",
+  question: "It asks the readers something.",
+};
+
+// One by one, because a true sentence next to an untrue one says nothing about it.
+export const sentences = (text: string) =>
+  tidy(text).split(/(?<=[^.][.!?।॥])(?<!\b(?:Rs|No|Mr|Mrs|Dr)\.)\s+/);
+
+// English texts said "my neighbour somebody" without the brackets, and other languages kept them.
+const nobodyNamed = (languageName: string) => (languageName === "English" ? "[somebody]" : "somebody");
+
+type Sentence = { text: string; happened: boolean };
+type Checked = {
+  kept: Sentence[];
+  // Was a sentence about what they did taken out? What is left may make no sense alone.
+  broken: boolean;
+};
+
+const join = (list: Sentence[]) => list.map(({ text }) => text).join(" ");
+const tells = ({ kept }: Checked) => kept.some(({ happened }) => happened);
+
+// Nearly all made-up sentences had 0.54 at most, and only a few true ones had less.
+const SURE = 0.55;
+
+// Takes out every sentence that tells something the work does not tell. Asked for whole texts, the judge found 4 of 17 made-up ones, and it reads English better than other languages.
+async function onlyTrue<T extends string>(
+  userId: string | null,
+  { topic, work, task, done, oneLine, firstName }: Source,
+  texts: Record<T, string>,
+): Promise<Record<T, Checked>> {
+  const names = Object.keys(texts) as T[];
+  const all = [...new Set(names.flatMap((name) => sentences(texts[name])))];
+  const [who, did, asked, english] = await inEnglish(userId, "English", [
+    `${firstName} ${oneLine} ${topic.about.name}, ${topic.about.for_whom}`,
+    work,
+    task,
+    all,
+  ] as const);
+  const answers = await judge(
+    userId,
+    { who_i_am: who, what_i_did: did, ...(done && { finished_task: asked }) },
+    Object.fromEntries(
+      english.flatMap((sentence, i) => [
+        [
+          `kind_${i}`,
+          { type: "choice" as const, instructions: `What kind of sentence is this: "${sentence}"?`, criteria: KINDS },
+        ],
+        [
+          `told_${i}`,
+          {
+            type: "noul" as const,
+            instructions: `${done ? "Do what_i_did or finished_task" : "Does what_i_did"} tell this: "${sentence}"?`,
+          },
+        ],
+      ]),
+    ),
+  );
+  const checked = new Map(
+    all.map((text, i) => {
+      const kind = answers[`kind_${i}`];
+      const told = answers[`told_${i}`];
+      const happened = kind?.type === "choice" && kind.choice === "happened";
+      const isTrue = told?.type === "noul" && told.noul >= SURE;
+      return [text, { happened, keep: !happened || isTrue }];
+    }),
+  );
+  const check = (text: string): Checked => {
+    const list = sentences(text).map((one) => ({ text: one, ...checked.get(one)! }));
+    return {
+      kept: list.filter(({ keep }) => keep).map(({ text, happened }) => ({ text, happened })),
+      broken: list.some(({ keep }) => !keep),
+    };
+  };
+  return Object.fromEntries(names.map((name) => [name, check(texts[name])])) as Record<T, Checked>;
+}
+
+// Asked for one language, the model sometimes answers in another one, or leaves the word for a name as it is.
+async function inLanguage<T>(languageName: string, ask: () => Promise<T>): Promise<T> {
+  const raw = await ask();
+  const text = JSON.stringify(raw);
+  const isMixed =
+    hasOtherLetters(languageName, text) ||
+    !hasOwnLetters(languageName, text) ||
+    text.includes(nobodyNamed(languageName));
+  const best = isMixed ? await ask() : raw;
+  return JSON.parse(JSON.stringify(best).replaceAll("[somebody]", "somebody"));
+}
+
+// Posts are public, and a customer did not agree to stand in them. Told to leave names out, the model kept them.
+export async function withoutNames(userId: string | null, source: Source): Promise<Source> {
+  const { work, firstName } = source;
+  const raw = await askJson<RawNames>(userId, "names", namesSchema, namesMessages(work));
+  const found = [...new Set(Object.values(raw).map((name) => name.trim()))].filter(
+    (name) => name.length > 1 && work.includes(name) && !(firstName && name.includes(firstName)),
+  );
+  if (found.length === 0) return source;
+  // The model also finds "he", "madam" and "my mother". They had 0.59 at most, and names 0.97 at least.
+  const answers = await judge(
+    userId,
+    { text: work },
+    Object.fromEntries(
+      found.map((name, i) => [
+        `q${i}`,
+        {
+          type: "noul" as const,
+          instructions: `Is "${name}" in this text a person's own name, such as Meera, Rao ji or Mr. Khan, and not a word such as he, madam, mother or customer?`,
+        },
+      ]),
+    ),
+  );
+  const names = found.filter((_, i) => {
+    const answer = answers[`q${i}`];
+    return answer?.type === "noul" && answer.noul >= 0.8;
+  });
+  const without = names
+    .sort((a, b) => b.length - a.length)
+    .reduce(
+      (text, name) =>
+        text.replace(
+          new RegExp(`(?<![\\p{L}\\p{M}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z])`, "gu"),
+          nobodyNamed(source.languageName),
+        ),
+      work,
+    );
+  return { ...source, work: without };
+}
+
+// Their work says too little: "3, Rui" gives no post.
+export class TooLittle extends Error {}
+
+const TRIES = 2;
+
+export async function makePosts(userId: string | null, given: Source): Promise<Posts> {
+  const source = await withoutNames(userId, given);
+  for (let i = 0; i < TRIES; i++) {
+    const raw = await inLanguage(source.languageName, () =>
+      askJson<RawPosts>(userId, "posts", postsSchema, postsMessages(source)),
+    );
+    const checked = await onlyTrue(userId, source, raw);
+    const { what_i_did, x_post, thread_1, thread_2, thread_3, threads, instagram_caption, image_text } =
+      checked;
+    // Something true about what they did, for each text that lost a part of it.
+    const told = [what_i_did, thread_2, x_post, image_text].filter(tells);
+    const best = told.find(({ broken }) => !broken) ?? told[0];
+    if (!best) continue;
+    const base = join(best.kept);
+    const whole = (one: Checked) =>
+      tells(one) && !one.broken
+        ? join(one.kept)
+        : [base, join(one.kept.filter(({ happened }) => !happened))].filter(Boolean).join(" ");
+    return {
+      x_post: cutTo(LIMITS.x_post, whole(x_post)),
+      x_thread: [join(thread_1.kept), whole(thread_2), join(thread_3.kept)]
+        .filter(Boolean)
+        .map((text) => cutTo(LIMITS.x_thread, text)),
+      threads: cutTo(LIMITS.threads, whole(threads)),
+      instagram_caption: cutTo(LIMITS.instagram_caption, whole(instagram_caption)),
+      image_text: cutTo(LIMITS.image_text, tells(image_text) ? join(image_text.kept) : base),
+    };
+  }
+  throw new TooLittle();
+}
+
+// Which of their recordings one sees while each sentence is said. Nothing is offered that they did not record.
+async function pictures(userId: string | null, parts: string[], said: string[]): Promise<(string | null)[]> {
+  if (parts.length < 2) return said.map(() => parts[0] ?? null);
+  const criteria = Object.fromEntries(parts.map((part, i) => [`part_${i}`, part]));
+  const answers = await judge(
+    userId,
+    { what_i_say_in_my_video: said.join(" ") },
+    Object.fromEntries(
+      said.map((sentence, i) => [
+        `q${i}`,
+        {
+          type: "choice" as const,
+          instructions: `Which of my recordings fits best to this sentence: "${sentence}"?`,
+          criteria,
+        },
+      ]),
+    ),
+  );
+  return said.map((_, i) => {
+    const answer = answers[`q${i}`];
+    return answer?.type === "choice" ? parts[Number(answer.choice.slice("part_".length))] : null;
+  });
+}
+
+export async function makeVideo(userId: string | null, given: Source): Promise<Video> {
+  const source = await withoutNames(userId, given);
+  for (let i = 0; i < TRIES; i++) {
+    const raw = await inLanguage(source.languageName, () =>
+      askJson<RawVideo>(userId, "video", videoSchema, videoMessages(source)),
+    );
+    const { say_1, say_2, say_3 } = await onlyTrue(userId, source, raw);
+    if (!tells(say_2)) continue;
+    const story = say_2.kept.map(({ text }) => text);
+    const shown = await pictures(userId, recordedParts(source.recorded), story);
+    const shots: Omit<Shot, "seconds">[] = [];
+    // Sentences with the same picture are one shot.
+    story.forEach((say, i) => {
+      const last = shots.at(-1);
+      if (last && last.show === shown[i]) last.say += ` ${say}`;
+      else shots.push({ show: shown[i], say });
+    });
+    const all = [{ show: null, say: join(say_1.kept) }, ...shots, { show: null, say: join(say_3.kept) }];
+    return {
+      shots: trimShots(
+        all.filter(({ say }) => say !== "").map((shot) => ({ ...shot, seconds: secondsOf(shot.say) })),
+      ),
+    };
+  }
+  throw new TooLittle();
+}

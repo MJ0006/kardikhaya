@@ -4,6 +4,9 @@ import Link from "next/link";
 import { FeedbackView } from "@/components/FeedbackView";
 import { LessonView } from "@/components/LessonView";
 import { MapView } from "@/components/MapView";
+import { PostsView } from "@/components/PostsView";
+import { ScriptReader } from "@/components/ScriptReader";
+import type { Posts, Video } from "@/lib/prompts/content";
 import type { Feedback } from "@/lib/prompts/feedback";
 import type { Lesson } from "@/lib/prompts/lesson";
 import type { BrandMap } from "@/lib/prompts/profile";
@@ -87,6 +90,23 @@ export default function SamplePage() {
 
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
           <FeedbackView feedback={feedback} />
+        </section>
+
+        <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
+          <PostsView
+            posts={sample.day.posts as Posts}
+            day={en.dayTitle.replace("{n}", "1")}
+            title={en.samplePosts}
+            heading="h2"
+          />
+        </section>
+
+        <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
+          <ScriptReader
+            video={sample.day.video as Video}
+            title={en.sampleVideo}
+            heading="h2"
+          />
         </section>
 
         <section className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-5">
