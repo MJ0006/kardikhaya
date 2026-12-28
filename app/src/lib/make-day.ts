@@ -13,6 +13,7 @@ import {
 import {
   addsUp,
   isAboutPrice,
+  isMixedUp,
   lessonMessages,
   lessonSchema,
   toLesson,
@@ -167,7 +168,7 @@ Say the same in ${languageName}:
   return { ...topic, ...now, first_title };
 }
 
-// A lesson about a price is written again when its sum is wrong, and any other when its task is too much for one sitting. After the fourth time, or when the check itself fails, the lesson counts as it is.
+// A lesson is written again when it is in the wrong language, when the sum of its price is wrong, or when its task is too much for one sitting. After the fourth time, or when the check itself fails, the lesson counts as it is.
 async function writeLesson(
   userId: string | null,
   languageName: string,
@@ -188,10 +189,12 @@ async function writeLesson(
   try {
     for (let again = 0; again < 3; again++) {
       const lesson = toLesson(raw);
-      const wrong = about_price
-        ? !addsUp(raw.sum ?? "", raw.example) ||
-          (await misusesNumbers(userId, topic, lesson.paragraphs[2]))
-        : await isTooMuch(userId, lesson);
+      const wrong =
+        isMixedUp(languageName, lesson) ||
+        (about_price
+          ? !addsUp(raw.sum ?? "", raw.example) ||
+            (await misusesNumbers(userId, topic, lesson.paragraphs[2]))
+          : await isTooMuch(userId, lesson));
       if (!wrong) break;
       raw = await write();
     }

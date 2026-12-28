@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { ActionButton } from "@/components/ActionButton";
 import en from "@/messages/en.json";
 
@@ -56,15 +56,18 @@ export function FactList({ facts, canChange }: { facts: string[]; canChange: boo
             label={en.factsTakeOut}
             url="/api/profile/facts"
             body={{ wrong }}
-            disabled={wrong.length === facts.length}
+            disabled={busy || wrong.length === facts.length}
             errors={{ wrong_state: en.factsChanged, bad_input: en.factsNone }}
             onStart={() => setBusy(true)}
-            onDone={() => {
-              setBusy(false);
-              setMarked([]);
-              setDone(true);
-              router.refresh();
-            }}
+            // Together with the new list, or "taken out" stands above the old one for a second.
+            onDone={() =>
+              startTransition(() => {
+                router.refresh();
+                setBusy(false);
+                setMarked([]);
+                setDone(true);
+              })
+            }
             onError={() => {
               setBusy(false);
               router.refresh();

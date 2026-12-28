@@ -16,6 +16,10 @@ export const languages = [
 
 export type LanguageCode = (typeof languages)[number]["code"];
 
+// Who writes without capital letters gets questions and lessons without them.
+export const capitals = (text: string) =>
+  text.replace(/(^|[.!?]\s+)([a-z])/g, (_, before, letter) => before + letter.toUpperCase());
+
 // Does this text have letters of its own language? Always so for English.
 export function hasOwnLetters(languageName: string, text: string): boolean {
   const own = languages.find((l) => l.name === languageName)?.letters;

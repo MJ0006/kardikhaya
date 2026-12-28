@@ -1,5 +1,6 @@
 import type { SarvamAI } from "sarvamai";
 import type { Applied } from "../days";
+import { capitals } from "../languages";
 import { system, textIn } from "./common";
 import type { Topic } from "./ideas";
 import type { Lesson } from "./lesson";
@@ -133,9 +134,7 @@ export function feedbackSchema(
 
 // The model forgets capital letters and the last full stop.
 export function tidy(sentences: string): string {
-  const said = sentences
-    .trim()
-    .replace(/(^|[.!?]\s+)([a-z])/g, (_, before, letter) => before + letter.toUpperCase());
+  const said = capitals(sentences.trim());
   return /[.!?।॥…”"')]$/.test(said) ? said : `${said}.`;
 }
 

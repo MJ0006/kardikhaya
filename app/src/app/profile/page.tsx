@@ -8,7 +8,7 @@ import { MapView } from "@/components/MapView";
 import { StartDay } from "@/components/StartDay";
 import { ideaList, isAccepted, type Applied } from "@/lib/days";
 import { basicsDone, next, type Answer } from "@/lib/interview";
-import type { LanguageCode } from "@/lib/languages";
+import { capitals, type LanguageCode } from "@/lib/languages";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { BrandMap, Profile } from "@/lib/prompts/profile";
 import { roundNames } from "@/lib/rounds";
@@ -258,7 +258,7 @@ async function ProfileSession() {
 
           {profile.summary.trim().length > 0 && (
             <p className="wrap-break-word text-base leading-relaxed text-foreground">
-              {profile.summary}
+              {capitals(profile.summary)}
             </p>
           )}
 

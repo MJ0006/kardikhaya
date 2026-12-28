@@ -1,5 +1,5 @@
 import type { SarvamAI } from "sarvamai";
-import type { LanguageCode } from "../languages";
+import { hasOtherLetters, hasOwnLetters, type LanguageCode } from "../languages";
 import { system } from "./common";
 import type { Topic } from "./ideas";
 import type { Profile } from "./profile";
@@ -43,8 +43,16 @@ const text = { type: "string" };
 const paragraph = { type: "string", pattern: "^[^\\[\\]]+$" };
 
 export function isAboutPrice(topic: Topic): boolean {
-  return /\b(pric|cost|charg|rates?\b|fees?\b)/i.test(topic.search_phrase);
+  // Both, because "how to price an API" was searched as "ask 3 rival APIs".
+  return /\b(pric|cost|charg|rates?\b|fees?\b)/i.test(`${topic.title} ${topic.search_phrase}`);
 }
+
+// Hours times the price of one hour, plus the rest. Left free, 5 of 8 added the hours themselves to the money: "15 + 3 = 18".
+// The numbers are short, because the model filled a free one with zeros without end.
+const HOURS_SUM =
+  "^[1-9][0-9]? x [1-9][0-9]?[0-9]?[0-9]? [+] [0-9][0-9]?[0-9]?[0-9]? = [1-9][0-9]?[0-9]?[0-9]?[0-9]?[0-9]?$";
+
+const isAboutHours = (topic: Topic) => /\bhours?\b/i.test(`${topic.title} ${topic.learn}`);
 
 export function lessonSchema(topic: Topic) {
   const properties = {
@@ -57,7 +65,10 @@ export function lessonSchema(topic: Topic) {
     // Filled in before the example, and in digits, so that our own code can count again.
     ...(isAboutPrice(topic) && {
       made_of: text,
-      sum: { type: "string", pattern: "^[0-9]+( [x+-] [0-9]+)* = [0-9]+$" },
+      sum: {
+        type: "string",
+        pattern: isAboutHours(topic) ? HOURS_SUM : "^[0-9]+( [x+-] [0-9]+)* = [0-9]+$",
+      },
     }),
     example: paragraph,
     mistake: paragraph,
@@ -101,12 +112,17 @@ const numbersIn = (text: string): string[] =>
 // Does the calculation hold, and is its result the one in the example? "3 x 500 + 200 = 1700"
 export function addsUp(sum: string, example: string): boolean {
   const [left, result] = sum.split(" = ");
-  const total = left
-    .replaceAll(" - ", " + -")
-    .split(" + ")
+  const told = numbersIn(example);
+  const terms = left.replaceAll(" - ", " + -").split(" + ");
+  // An amount that comes from nowhere hid a wrong price: 5 hours at 500 an hour became "1000 + 30". A product explains itself.
+  const explained = terms
+    .filter((term) => !term.includes(" x "))
+    .map((term) => term.replace("-", ""))
+    .every((n) => n === "0" || n === "1" || told.includes(n));
+  const total = terms
     .map((product) => product.split(" x ").reduce((all, n) => all * Number(n), 1))
     .reduce((all, n) => all + n, 0);
-  return total === Number(result) && numbersIn(example).includes(result);
+  return explained && total === Number(result) && told.includes(result);
 }
 
 // The model likes to leave out a number, such as the price of one hour. Then the calculation itself follows.
@@ -129,6 +145,19 @@ export function toLesson(raw: RawLesson): Lesson {
     submit_as,
     record,
   };
+}
+
+// 1 lesson in 24 came in Hindi for somebody who had chosen English, and one said "made_of: material 250".
+export function isMixedUp(
+  languageName: string,
+  { paragraphs, steps, task, done_when }: Pick<Lesson, "paragraphs" | "steps" | "task" | "done_when">,
+): boolean {
+  const all = [...paragraphs, ...steps, task, done_when].join("\n");
+  return (
+    hasOtherLetters(languageName, all) ||
+    [...paragraphs, task].some((text) => !hasOwnLetters(languageName, text)) ||
+    /\b(made_of|done_when|submit_as|for_whom|last_feedback)\b|<\/?(idea|person|project)>/.test(all)
+  );
 }
 
 export function lessonMessages(

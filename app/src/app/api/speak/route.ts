@@ -25,7 +25,8 @@ async function speakLesson(userId: string, day: unknown, part: unknown) {
   if (!lesson) {
     throw new HttpError(409);
   }
-  const parts = lessonParts(lesson);
+  const code = lesson.language ?? (profile?.language as LanguageCode);
+  const parts = lessonParts(lesson, code);
   const text = parts[part as number];
   if (text === undefined) {
     throw new HttpError(400);
@@ -33,7 +34,7 @@ async function speakLesson(userId: string, day: unknown, part: unknown) {
   const audio = await speak(
     userId,
     text,
-    lesson.language ?? (profile?.language as LanguageCode),
+    code,
     process.env.EXPRESSIVE_TTS_MODEL,
   );
   return { audio: audio.toString("base64"), parts: parts.length };

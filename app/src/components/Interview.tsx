@@ -14,6 +14,7 @@ import { ActionButton } from "@/components/ActionButton";
 import { VoiceInput } from "@/components/VoiceInput";
 import { useDraft } from "@/lib/draft";
 import type { Question } from "@/lib/interview";
+import { capitals } from "@/lib/languages";
 import { PostError, blockedCodes, errorMessages, post } from "@/lib/post";
 import { roundNames } from "@/lib/rounds";
 import en from "@/messages/en.json";
@@ -289,7 +290,7 @@ export function Interview({
             tabIndex={-1}
             className="text-2xl font-bold leading-snug tracking-tight text-foreground outline-none sm:text-3xl"
           >
-            {question.question}
+            {capitals(question.question)}
           </h1>
           {question.round === "basics" && (
             <p className="text-sm leading-relaxed text-muted">{en.answerTip}</p>

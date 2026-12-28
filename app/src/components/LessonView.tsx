@@ -1,4 +1,5 @@
 import { HearLesson } from "@/components/HearLesson";
+import { capitals } from "@/lib/languages";
 import type { Page } from "@/lib/pick";
 import type { Lesson, RecordHow } from "@/lib/prompts/lesson";
 import en from "@/messages/en.json";
@@ -49,7 +50,7 @@ export function LessonView({
               key={`${index}:${paragraph}`}
               className="wrap-break-word text-base leading-relaxed text-foreground first-letter:uppercase"
             >
-              {paragraph}
+              {capitals(paragraph)}
             </p>
           ))}
         </div>

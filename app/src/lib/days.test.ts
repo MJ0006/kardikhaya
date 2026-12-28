@@ -3,7 +3,7 @@ import { hasOldFacts, ideaList, isAccepted, verdict, withoutFacts } from "./days
 import { hasOtherLetters } from "./languages";
 import { threeBest } from "./pick";
 import { withProject, type Idea, type Topic } from "./prompts/ideas";
-import { addsUp, lessonMessages, lessonSchema, withSum, type Lesson } from "./prompts/lesson";
+import { addsUp, isMixedUp, lessonMessages, lessonSchema, withSum, type Lesson } from "./prompts/lesson";
 import { withEdits, type Profile } from "./prompts/profile";
 
 describe("isAccepted", () => {
@@ -64,31 +64,50 @@ describe("the lesson", () => {
 
   it("only counts when it is about a price", () => {
     expect(lessonSchema(topic).required).toContain("sum");
-    expect(lessonSchema({ ...topic, search_phrase: "sew a blouse" }).required).not.toContain("sum");
+    expect(lessonSchema({ ...topic, title: "sew a blouse", search_phrase: "sew a blouse" }).required).not.toContain("sum");
+    expect(lessonSchema({ ...topic, title: "how to price an API", search_phrase: "ask 3 rival APIs" }).required).toContain("sum");
+  });
+
+  it("counts hours times the price of one, and has no room for zeros without end", () => {
+    const learn = "count the hours and the paint";
+    const pattern = new RegExp((lessonSchema({ ...topic, learn }).properties as { sum: { pattern: string } }).sum.pattern);
+    expect(pattern.test("5 x 500 + 30 = 2530")).toBe(true);
+    expect(pattern.test("15 + 3 = 18")).toBe(false);
+    expect(pattern.test("10000000 x 5 + 30 = 50000030")).toBe(false);
   });
 
   // The model repeated such words to the reader: "You do not add other offers", "for example" in a Telugu sentence.
   it("is asked for without forbidding anything and without words to copy", () => {
-    for (const search_phrase of [topic.search_phrase, "sew a blouse"]) {
-      const asked = lessonMessages("Telugu", { ...topic, search_phrase }, profile, null, false)[1].content as string;
+    for (const other of [{}, { title: "sew a blouse", search_phrase: "sew a blouse" }]) {
+      const asked = lessonMessages("Telugu", { ...topic, ...other }, profile, null, false)[1].content as string;
       expect(asked).not.toMatch(/\b(never|do not|don't|must not|avoid|without)\b(?! numbers in front)|for example|such as/i);
     }
   });
 
   // Written last, the task asked for the whole method at once. Written first in a lesson about a price, the example added hours to money.
   it("starts with its task, and only a lesson about a price has it near the end", () => {
-    const order = (search_phrase: string) => lessonSchema({ ...topic, search_phrase }).required;
-    expect(order("sew a blouse")[0]).toBe("task");
-    expect(order(topic.search_phrase).indexOf("task")).toBe(order(topic.search_phrase).indexOf("steps") + 1);
+    expect(lessonSchema({ ...topic, title: "sew a blouse", search_phrase: "sew a blouse" }).required[0]).toBe("task");
+    const order = lessonSchema(topic).required;
+    expect(order.indexOf("task")).toBe(order.indexOf("steps") + 1);
   });
+});
+
+it("finds a lesson in the wrong language, or with a label of our own prompt", () => {
+  const lesson = (text: string) => ({ paragraphs: [text], steps: [text], task: text, done_when: text });
+  expect(isMixedUp("English", lesson("Write 1 post for the café."))).toBe(false);
+  expect(isMixedUp("English", lesson("60000 deposit वाले case का post लिखो।"))).toBe(true);
+  expect(isMixedUp("हिन्दी", lesson("आप 1 blouse का rate card बनाएं।"))).toBe(false);
+  expect(isMixedUp("हिन्दी", lesson("Write 1 rate card."))).toBe(true);
+  expect(isMixedUp("हिन्दी", lesson("कीमत समझाएं। made_of: material 250 रुपये।"))).toBe(true);
 });
 
 describe("the sum of a lesson about a price", () => {
   it("is counted again, and its result has to be in the example", () => {
-    expect(addsUp("3 x 500 + 200 = 1700", "3 hours and the paint make 1,700.")).toBe(true);
+    expect(addsUp("3 x 500 + 200 = 1700", "3 hours and 200 for the paint make 1,700.")).toBe(true);
     expect(addsUp("1500 - 300 = 1200", "1500 less 300 is 1200.")).toBe(true);
     expect(addsUp("100 + 300 + 200 = 700", "100, 300 and 200 make 700.")).toBe(false);
     expect(addsUp("1500 + 300 = 1800", "The price is 5400.")).toBe(false);
+    expect(addsUp("1000 + 30 = 1030", "5 hours at 500 an hour and 30 for the paint make 1030.")).toBe(false);
   });
 
   it("follows the example when that leaves out a number", () => {
