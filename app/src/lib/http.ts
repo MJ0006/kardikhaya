@@ -2,10 +2,12 @@ import { SarvamAIError } from "sarvamai";
 import { LimitError } from "./spend";
 import { getUserId } from "./supabase/server";
 
-export class HttpError extends Error {
-  readonly status: 400 | 409;
+const codes = { 400: "bad_input", 409: "wrong_state", 503: "busy" };
 
-  constructor(status: 400 | 409, message?: string) {
+export class HttpError extends Error {
+  readonly status: 400 | 409 | 503;
+
+  constructor(status: 400 | 409 | 503, message?: string) {
     super(message ?? String(status));
     this.name = "HttpError";
     this.status = status;
@@ -27,8 +29,7 @@ export async function handle(
     return Response.json(result);
   } catch (error) {
     if (error instanceof HttpError) {
-      const code = error.status === 400 ? "bad_input" : "wrong_state";
-      return Response.json({ error: code }, { status: error.status });
+      return Response.json({ error: codes[error.status] }, { status: error.status });
     }
     if (error instanceof LimitError) {
       return Response.json({ error: error.limit }, { status: 429 });

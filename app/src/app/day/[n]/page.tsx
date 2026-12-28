@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ChooseTopic, type IdeaCard } from "@/components/ChooseTopic";
+import { Coach } from "@/components/Coach";
 import { FeedbackBox } from "@/components/FeedbackBox";
 import { FeedbackView } from "@/components/FeedbackView";
 import { LessonView } from "@/components/LessonView";
@@ -13,9 +14,11 @@ import { ScriptReader } from "@/components/ScriptReader";
 import { StartDay } from "@/components/StartDay";
 import { SubmitForm } from "@/components/SubmitForm";
 import { WriteLesson } from "@/components/WriteLesson";
+import { type Checkin, coachFacts, hasCoach, talkerOf } from "@/lib/coach";
 import { STAGES, dayStage, hasOldFacts, ideaList, isAccepted } from "@/lib/days";
 import { fileLinks } from "@/lib/file-links";
 import type { SentFile } from "@/lib/file-types";
+import { languages } from "@/lib/languages";
 import type { Page } from "@/lib/pick";
 import type { Posts, Video } from "@/lib/prompts/content";
 import type { Feedback } from "@/lib/prompts/feedback";
@@ -58,7 +61,7 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
       supabase
         .from("days")
         .select(
-          "day_number, ideas, topic, resources, lesson, submission, link, files, own_task, feedback, posts, video",
+          "day_number, ideas, topic, resources, lesson, submission, link, files, own_task, feedback, posts, video, checkin",
         )
         .eq("user_id", userId)
         .order("day_number", { ascending: true }),
@@ -84,6 +87,7 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
     feedback: Feedback | null;
     posts: Posts | null;
     video: Video | null;
+    checkin: Checkin | null;
   }[];
   const day = days.find((d) => d.day_number === n);
   if (!day) {
@@ -162,6 +166,12 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
   const markedSteps = accepted
     ? (marks?.done.filter((item) => item.day === n) ?? [])
     : [];
+  const canTalk = !accepted && hasCoach();
+  const learned = day.checkin?.learned ?? null;
+  const languageCode = lesson.language ?? profile?.language;
+  const coachLanguage =
+    languages.find((entry) => entry.code === languageCode)?.english ??
+    "English";
 
   return (
     <div className="flex flex-col gap-4">
@@ -176,6 +186,17 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
         </section>
       )}
       <LessonView n={n} title={day.topic.title} lesson={lesson} links={links} />
+
+      {(canTalk || Boolean(learned)) && (
+        <Coach
+          n={n}
+          talker={talkerOf(userId, n)}
+          language={coachLanguage}
+          facts={coachFacts(day.topic, lesson)}
+          learned={learned}
+          canTalk={canTalk}
+        />
+      )}
 
       <FeedbackBox
         answered={

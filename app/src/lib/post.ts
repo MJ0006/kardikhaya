@@ -7,6 +7,7 @@ export const errorMessages: Record<string, string> = {
   user_cap: en.errorUserCap,
   app_cap: en.errorAppCap,
   out_of_credit: en.errorOutOfCredit,
+  busy: en.errorBusy,
   failed: en.errorFailed,
 };
 
