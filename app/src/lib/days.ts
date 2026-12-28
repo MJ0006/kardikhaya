@@ -11,6 +11,20 @@ export function isAccepted(day: {
   return day.feedback?.applied === "partly" || day.feedback?.applied === "yes";
 }
 
+export const STAGES = 4;
+
+// Where a day stands: 1 choose, 2 learn and do, 3 feedback, 4 tell others, 5 all done.
+export function dayStage(day: {
+  topic: unknown;
+  feedback: { applied: Applied | "waiting" } | null;
+  posts: unknown;
+}): number {
+  if (!day.topic) return 1;
+  if (!day.feedback) return 2;
+  if (!isAccepted(day)) return 3;
+  return day.posts ? 5 : 4;
+}
+
 // Was a fact taken out of the profile after this lesson was written? Then the lesson may still tell it.
 export const hasOldFacts = (lesson: Lesson, removed: Profile["removed"] | null) =>
   (lesson.removed ?? 0) < (removed?.length ?? 0);

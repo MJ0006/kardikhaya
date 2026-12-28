@@ -7,6 +7,7 @@ import type { Feedback } from "@/lib/prompts/feedback";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { Lesson } from "@/lib/prompts/lesson";
 import type { Profile } from "@/lib/prompts/profile";
+import { markDays } from "@/lib/steps";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -188,6 +189,8 @@ export async function POST(
       .eq("day_number", n)
       .eq("feedback->>sent", sent);
     if (feedbackError) throw feedbackError;
+    // Without the marks, the feedback is still feedback. The next ideas try it again.
+    if (isAccepted({ feedback })) await markDays(userId).catch(console.error);
 
     return { applied: feedback.applied };
   });

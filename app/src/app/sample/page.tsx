@@ -6,6 +6,7 @@ import { LessonView } from "@/components/LessonView";
 import { MapView } from "@/components/MapView";
 import { PostsView } from "@/components/PostsView";
 import { ScriptReader } from "@/components/ScriptReader";
+import { graphOf } from "@/lib/graph";
 import type { Posts, Video } from "@/lib/prompts/content";
 import type { Feedback } from "@/lib/prompts/feedback";
 import type { Lesson } from "@/lib/prompts/lesson";
@@ -57,20 +58,34 @@ export default function SamplePage() {
           </div>
         </section>
 
-        <MapView map={map} heading="h2" />
-
-        <LessonView
-          n={1}
-          title={sample.day.topic.title}
-          lesson={lesson}
-          links={sample.day.resources}
-          files={[
-            "/sample/lesson-1.mp3",
-            "/sample/lesson-2.mp3",
-            "/sample/lesson-3.mp3",
-          ]}
+        <MapView
+          map={map}
+          page="sample"
           heading="h2"
+          graph={graphOf(
+            map,
+            "Meena",
+            [],
+            [{ day_number: 1, topic: sample.day.topic }],
+            sample.next,
+            { page: "sample", dayHref: () => "#sample-day" },
+          )}
         />
+
+        <div id="sample-day" className="scroll-mt-4">
+          <LessonView
+            n={1}
+            title={sample.day.topic.title}
+            lesson={lesson}
+            links={sample.day.resources}
+            files={[
+              "/sample/lesson-1.mp3",
+              "/sample/lesson-2.mp3",
+              "/sample/lesson-3.mp3",
+            ]}
+            heading="h2"
+          />
+        </div>
 
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
           <h2 className="text-xl font-bold tracking-tight text-foreground">
@@ -109,7 +124,10 @@ export default function SamplePage() {
           />
         </section>
 
-        <section className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-5">
+        <section
+          id="sample-ideas"
+          className="scroll-mt-4 flex flex-col gap-3 rounded-2xl border border-border bg-surface p-5"
+        >
           <h2 className="text-xl font-bold tracking-tight text-foreground">
             {en.sampleNext}
           </h2>

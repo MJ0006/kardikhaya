@@ -11,12 +11,13 @@ import {
   type MouseEvent,
 } from "react";
 import { ActionButton } from "@/components/ActionButton";
+import { Progress } from "@/components/Progress";
 import { VoiceInput } from "@/components/VoiceInput";
 import { useDraft } from "@/lib/draft";
 import type { Question } from "@/lib/interview";
 import { capitals } from "@/lib/languages";
 import { PostError, blockedCodes, errorMessages, post } from "@/lib/post";
-import { roundNames } from "@/lib/rounds";
+import { ROUNDS, roundNames, roundNumber } from "@/lib/rounds";
 import en from "@/messages/en.json";
 
 const MAX_ANSWER = 100_000;
@@ -275,10 +276,13 @@ export function Interview({
       )}
 
       <section className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-5">
-        <div className="flex flex-col gap-1">
-          <p className="text-sm font-semibold uppercase tracking-wider text-muted">
-            {roundNames[question.round]}
-          </p>
+        <div className="flex flex-col gap-2">
+          <Progress
+            label={roundNames[question.round]}
+            done={roundNumber[question.round] - 1}
+            total={ROUNDS}
+            now={roundNumber[question.round]}
+          />
           {question.follows !== null && (
             <p className="text-sm font-medium text-muted">{en.followUp}</p>
           )}

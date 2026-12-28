@@ -4,6 +4,7 @@ import { languages } from "@/lib/languages";
 import { makeIdeas } from "@/lib/make-day";
 import type { Feedback } from "@/lib/prompts/feedback";
 import { withEdits, type BrandMap, type Profile } from "@/lib/prompts/profile";
+import { markDays } from "@/lib/steps";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -53,14 +54,18 @@ export async function POST() {
       .map((day) => day.topic?.title)
       .filter((title): title is string => typeof title === "string" && title.length > 0);
 
-    const ideas = await makeIdeas(
-      userId,
-      lang.name,
-      withEdits(row.profile as Profile, row),
-      row.map as BrandMap,
-      pastTopics,
-      last?.feedback?.next_focus ?? null,
-    );
+    const [ideas] = await Promise.all([
+      makeIdeas(
+        userId,
+        lang.name,
+        withEdits(row.profile as Profile, row),
+        row.map as BrandMap,
+        pastTopics,
+        last?.feedback?.next_focus ?? null,
+      ),
+      // Work from before there were marks, or whose comparison failed.
+      markDays(userId).catch(console.error),
+    ]);
 
     // Whoever changed the language in the meantime would get ideas in the old one.
     const { data: now, error: nowError } = await supabase

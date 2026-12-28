@@ -63,8 +63,8 @@ async function findSources(
   const found = new Map<string, Page>();
   for (const { title, url } of results.flat()) {
     const video = videoOf(url);
-    // A channel or a list of videos teaches nothing by itself.
-    if (!video && /^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//.test(url)) continue;
+    // A channel or a list of videos teaches nothing by itself, and social networks want people to sign in.
+    if (!video && /^https?:\/\/([\w-]+\.)*(youtube|youtu|facebook|instagram|linkedin|pinterest|tiktok|twitter|x)\.(com|be)\//.test(url)) continue;
     const key = video ?? url;
     if (!found.has(key)) {
       found.set(key, video ? { title, url: `https://www.youtube.com/watch?v=${video}`, video } : { title, url });

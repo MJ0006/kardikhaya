@@ -227,14 +227,17 @@
   "next": [
     {
       "title": "Add paint and paper as 2 line items",
+      "pillar": "asking a price for paintings",
       "learn": "List 2 line items 100 and 80"
     },
     {
       "title": "ask 1 shop about watercolour painting prices today",
+      "pillar": "asking a price for paintings",
       "learn": "ask 1 local shop how much they charge for watercolour paintings"
     },
     {
       "title": "5 hills paintings with a short story written for each one",
+      "pillar": "one small hills exhibition",
       "learn": "pick 5 paintings from your trunk and write a short story for each one"
     }
   ]

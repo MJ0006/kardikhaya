@@ -103,13 +103,15 @@ export async function POST(request: Request) {
     };
 
     const back = versions[language];
+    // A step that was marked in the meantime is missing in the old map, so that one is written again too.
+    const sameMarks = back?.map?.marks?.id === map?.marks?.id;
     const save = admin
       .from("profiles")
       .update({
         language,
         versions,
         // With 0, the profile is written again in the new language.
-        ...(back?.built_from
+        ...(back?.built_from && sameMarks
           ? { profile: back.profile, map: back.map, built_from: back.built_from }
           : { built_from: 0 }),
       })

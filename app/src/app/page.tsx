@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Credits } from "@/components/Credits";
+import { Progress } from "@/components/Progress";
 import { SignInButton, SignOutButton } from "@/components/SignIn";
 import { StartForm } from "@/components/StartForm";
 import { basicsDone, type Answer } from "@/lib/interview";
 import type { LanguageCode } from "@/lib/languages";
+import type { BrandMap } from "@/lib/prompts/profile";
+import { ROUNDS, roundNames, roundNumber, roundReached } from "@/lib/rounds";
 import { creditsLeft } from "@/lib/spend";
+import { planOf } from "@/lib/steps";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import en from "@/messages/en.json";
 
@@ -39,7 +43,7 @@ async function Account({
   const supabase = await createClient();
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("language")
+    .select("language, map")
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw error;
@@ -76,42 +80,102 @@ async function Account({
   if (answersError) throw answersError;
   if (dayError) throw dayError;
 
-  const ready = basicsDone(
-    (answers ?? []) as Pick<Answer, "round" | "answer" | "follows">[],
-  );
+  const answerRows = (answers ?? []) as Pick<
+    Answer,
+    "round" | "answer" | "follows"
+  >[];
+  const ready = basicsDone(answerRows);
+  const map = (profile.map ?? null) as BrandMap | null;
+  const reached = roundReached(answerRows);
+  const plan = map ? planOf(map) : [];
+  const doneCount = plan.filter((item) => item.done).length;
+  const nextStep = plan.find((item) => !item.done);
 
   return (
     <div className="flex min-h-28 flex-col gap-4 rounded-2xl border border-border bg-surface p-4">
-      <Credits left={left} />
-      <StartForm savedLanguage={profile.language as LanguageCode} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href={
-              lastDay
-                ? `/day/${lastDay.day_number}`
-                : ready
-                  ? "/profile"
-                  : "/interview"
-            }
-            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-base font-semibold text-accent-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            {lastDay
-              ? en.openDay.replace("{n}", String(lastDay.day_number))
-              : ready
-                ? en.openProfile
-                : en.homeNext}
-          </Link>
-          {lastDay && (
-            <Link
-              href="/profile"
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-muted underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              {en.openProfile}
-            </Link>
-          )}
+      {map ? (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+              {en.mapNow}
+            </h2>
+            <p className="wrap-break-word text-base leading-relaxed text-foreground first-letter:uppercase">
+              {map.point_a}
+            </p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Progress
+              label={en.planCount
+                .replace("{n}", String(doneCount))
+                .replace("{total}", String(plan.length))}
+              done={doneCount}
+              total={plan.length}
+              now={doneCount < plan.length ? doneCount + 1 : undefined}
+            />
+            {nextStep ? (
+              <div className="flex flex-col gap-0.5">
+                <p className="text-sm font-bold text-muted">{en.planNext}</p>
+                <p className="wrap-break-word text-lg font-semibold leading-snug text-foreground first-letter:uppercase">
+                  {nextStep.step}
+                </p>
+              </div>
+            ) : (
+              <p className="wrap-break-word text-sm leading-relaxed text-muted first-letter:uppercase">
+                {en.planAll}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col gap-1">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+              {en.homeThen}
+            </h2>
+            <p className="wrap-break-word text-base leading-relaxed text-foreground first-letter:uppercase">
+              {map.point_b}
+            </p>
+          </div>
         </div>
-        <SignOutButton />
+      ) : (
+        <Progress
+          label={roundNames[reached]}
+          done={roundNumber[reached] - 1}
+          total={ROUNDS}
+          now={roundNumber[reached]}
+        />
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Link
+          href={
+            lastDay
+              ? `/day/${lastDay.day_number}`
+              : ready
+                ? "/profile"
+                : "/interview"
+          }
+          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-base font-semibold text-accent-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {lastDay
+            ? en.openDay.replace("{n}", String(lastDay.day_number))
+            : ready
+              ? en.openProfile
+              : en.homeNext}
+        </Link>
+        {lastDay && (
+          <Link
+            href="/profile"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-muted underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {en.openProfile}
+          </Link>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-4 border-t border-border pt-4">
+        <Credits left={left} />
+        <StartForm savedLanguage={profile.language as LanguageCode} />
+        <div className="flex justify-start">
+          <SignOutButton />
+        </div>
       </div>
     </div>
   );

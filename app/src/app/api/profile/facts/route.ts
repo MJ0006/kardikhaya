@@ -2,16 +2,10 @@ import { withoutFacts } from "@/lib/days";
 import { HttpError, handle } from "@/lib/http";
 import type { Answer } from "@/lib/interview";
 import { languages } from "@/lib/languages";
+import { makeMap } from "@/lib/make-map";
 import { correctProfile, takeOut } from "@/lib/make-profile";
 import type { Topic } from "@/lib/prompts/ideas";
-import {
-  mapMessages,
-  mapSchema,
-  withEdits,
-  type BrandMap,
-  type Profile,
-} from "@/lib/prompts/profile";
-import { askJson } from "@/lib/sarvam";
+import { withEdits, type BrandMap, type Profile } from "@/lib/prompts/profile";
 import { factsFromSentences, type SavedProfile, type Versions } from "@/lib/saved";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -34,7 +28,7 @@ export async function POST(request: Request) {
     const supabase = await createClient();
     const { data: row, error: profileError } = await supabase
       .from("profiles")
-      .select("language, profile, built_from, skill_edit, goal_edit, versions")
+      .select("language, profile, map, built_from, skill_edit, goal_edit, versions")
       .eq("user_id", userId)
       .maybeSingle();
     if (profileError) throw profileError;
@@ -70,12 +64,7 @@ export async function POST(request: Request) {
     }
 
     const right = await correctProfile(userId, lang.name, profile, answers, wrong);
-    const map = await askJson<BrandMap>(
-      userId,
-      "map",
-      mapSchema,
-      mapMessages(lang.name, withEdits(right, row)),
-    );
+    const map = await makeMap(userId, lang, withEdits(right, row), row.map as BrandMap | null);
 
     // What was written in the other languages still has the fact, so it is not used any more.
     const others = row.versions as Versions<SavedProfile>;

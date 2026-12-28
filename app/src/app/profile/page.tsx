@@ -5,8 +5,10 @@ import { BuildProfile } from "@/components/BuildProfile";
 import { EditProfile } from "@/components/EditProfile";
 import { FactList } from "@/components/FactList";
 import { MapView } from "@/components/MapView";
+import { Progress } from "@/components/Progress";
 import { StartDay } from "@/components/StartDay";
 import { ideaList, isAccepted, type Applied } from "@/lib/days";
+import { graphOf } from "@/lib/graph";
 import { basicsDone, next, type Answer } from "@/lib/interview";
 import { capitals, type LanguageCode } from "@/lib/languages";
 import type { Topic } from "@/lib/prompts/ideas";
@@ -112,14 +114,14 @@ async function ProfileSession() {
   const days = (dayRows ?? []) as {
     day_number: number;
     ideas: Topic[] | null;
-    topic: Pick<Topic, "title" | "pillar"> | null;
+    topic: Topic | null;
     feedback: { applied: Applied | "waiting" } | null;
   }[];
   const lastDay = days.at(-1) ?? null;
   const openDay = lastDay && !isAccepted(lastDay) ? lastDay : null;
   const keptIdeas = ideaList(days.filter((d) => d.topic !== null));
   const acceptedDays = days.filter(
-    (d): d is typeof d & { topic: Pick<Topic, "title" | "pillar"> } =>
+    (d): d is typeof d & { topic: Topic } =>
       d.topic !== null && isAccepted(d),
   );
 
@@ -151,9 +153,23 @@ async function ProfileSession() {
     : [];
   const currentSkill = profile ? (skillEdit ?? profile.skill_focus) : "";
   const currentGoal = profile ? (goalEdit ?? profile.goal) : "";
+  const person = profile?.first_name.trim() || en.graphPerson;
+  const graphIdeas = hasNew ? [] : keptIdeas.slice(0, 6);
+  const moreIdeas = !hasNew && keptIdeas.length > 6 ? 6 : undefined;
 
   return (
     <div className="flex flex-col gap-4">
+      {map !== null && acceptedDays.length > 0 && (
+        <section className="rounded-2xl border border-border bg-surface p-5">
+          <Progress
+            label={en.daysFinished.replace("{n}", String(acceptedDays.length))}
+            done={acceptedDays.length}
+            total={acceptedDays.length + 1}
+            now={acceptedDays.length + 1}
+          />
+        </section>
+      )}
+
       {hasNew && (
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
           <h1 className="wrap-break-word text-2xl font-bold leading-snug tracking-tight text-foreground sm:text-3xl">
@@ -189,7 +205,10 @@ async function ProfileSession() {
             </>
           )}
           {keptIdeas.length > 0 && (
-            <div className="flex flex-col gap-1.5 border-t border-border pt-4">
+            <div
+              id="profile-ideas"
+              className="scroll-mt-4 flex flex-col gap-1.5 border-t border-border pt-4"
+            >
               <h3 className="text-sm font-semibold uppercase tracking-wider text-muted">
                 {en.keptTitle}
               </h3>
@@ -211,6 +230,13 @@ async function ProfileSession() {
       {map !== null && (
         <MapView
           map={map}
+          page="profile"
+          canMark={!hasNew}
+          more={moreIdeas}
+          graph={graphOf(map, person, projects, acceptedDays, graphIdeas, {
+            page: "profile",
+            dayHref: (n) => `/day/${n}`,
+          })}
           underTopic={(name) => (
             <DoneLinks
               days={acceptedDays.filter(
@@ -271,7 +297,8 @@ async function ProfileSession() {
                 {projects.map((project, index) => (
                   <div
                     key={`${index}:${project.name}`}
-                    className="flex flex-col gap-1 rounded-xl border border-border bg-background p-4"
+                    id={`profile-project-${index + 1}`}
+                    className="scroll-mt-4 flex flex-col gap-1 rounded-xl border border-border bg-background p-4"
                   >
                     {project.name.trim().length > 0 && (
                       <h4 className="wrap-break-word text-base font-semibold text-foreground">

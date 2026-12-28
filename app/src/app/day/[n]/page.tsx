@@ -8,11 +8,12 @@ import { FeedbackView } from "@/components/FeedbackView";
 import { LessonView } from "@/components/LessonView";
 import { MakeContent } from "@/components/MakeContent";
 import { PostsView } from "@/components/PostsView";
+import { Progress } from "@/components/Progress";
 import { ScriptReader } from "@/components/ScriptReader";
 import { StartDay } from "@/components/StartDay";
 import { SubmitForm } from "@/components/SubmitForm";
 import { WriteLesson } from "@/components/WriteLesson";
-import { hasOldFacts, ideaList, isAccepted } from "@/lib/days";
+import { STAGES, dayStage, hasOldFacts, ideaList, isAccepted } from "@/lib/days";
 import { fileLinks } from "@/lib/file-links";
 import type { SentFile } from "@/lib/file-types";
 import type { Page } from "@/lib/pick";
@@ -20,6 +21,7 @@ import type { Posts, Video } from "@/lib/prompts/content";
 import type { Feedback } from "@/lib/prompts/feedback";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { Lesson } from "@/lib/prompts/lesson";
+import type { Marks } from "@/lib/prompts/profile";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import en from "@/messages/en.json";
 
@@ -62,7 +64,7 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
         .order("day_number", { ascending: true }),
       supabase
         .from("profiles")
-        .select("language, removed:profile->removed")
+        .select("language, removed:profile->removed, marks:map->marks")
         .eq("user_id", userId)
         .maybeSingle(),
     ]);
@@ -89,6 +91,28 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
   }
 
   const dayLabel = en.dayTitle.replace("{n}", String(n));
+  const stageNames = [
+    en.stageChoose,
+    en.stageLearn,
+    en.stageFeedback,
+    en.stageShare,
+  ];
+  const stage = dayStage(day);
+  const stageBox = (
+    <section className="rounded-2xl border border-border bg-surface p-5">
+      <Progress
+        label={
+          stage > STAGES
+            ? en.stageAll
+            : en.stageNow.replace("{name}", stageNames[stage - 1])
+        }
+        done={stage > STAGES ? STAGES : stage - 1}
+        total={STAGES}
+        now={stage > STAGES ? undefined : stage}
+        names={stageNames}
+      />
+    </section>
+  );
 
   if (!day.topic) {
     const ideas = (day.ideas ?? []).map(toIdeaCard);
@@ -98,6 +122,7 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
 
     return (
       <div className="flex flex-col gap-4">
+        {stageBox}
         <p className="text-sm font-semibold uppercase tracking-wider text-muted">
           {dayLabel}
         </p>
@@ -108,20 +133,23 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
 
   if (!day.lesson) {
     return (
-      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
-        <div className="flex flex-col gap-1">
-          <p className="text-sm font-semibold uppercase tracking-wider text-muted">
-            {dayLabel}
+      <div className="flex flex-col gap-4">
+        {stageBox}
+        <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-semibold uppercase tracking-wider text-muted">
+              {dayLabel}
+            </p>
+            <h1 className="wrap-break-word text-2xl font-bold leading-snug tracking-tight text-foreground first-letter:uppercase sm:text-3xl">
+              {day.topic.title}
+            </h1>
+          </div>
+          <p className="text-base leading-relaxed text-foreground">
+            {en.lessonMissing}
           </p>
-          <h1 className="wrap-break-word text-2xl font-bold leading-snug tracking-tight text-foreground first-letter:uppercase sm:text-3xl">
-            {day.topic.title}
-          </h1>
-        </div>
-        <p className="text-base leading-relaxed text-foreground">
-          {en.lessonMissing}
-        </p>
-        <WriteLesson n={n} title={day.topic.title} />
-      </section>
+          <WriteLesson n={n} title={day.topic.title} />
+        </section>
+      </div>
     );
   }
 
@@ -130,9 +158,14 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
   const accepted = isAccepted(day);
   const oldFacts = hasOldFacts(lesson, profile?.removed as string[] | null);
   const sentFiles = feedback ? await fileLinks(day.files ?? []) : [];
+  const marks = (profile?.marks ?? null) as Marks | null;
+  const markedSteps = accepted
+    ? (marks?.done.filter((item) => item.day === n) ?? [])
+    : [];
 
   return (
     <div className="flex flex-col gap-4">
+      {stageBox}
       {!accepted && (oldFacts || lesson.language !== profile?.language) && (
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
           <p className="text-base leading-relaxed text-foreground">
@@ -222,6 +255,30 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
           </>
         )}
       </FeedbackBox>
+
+      {markedSteps.length > 0 && (
+        <section className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-5">
+          <p className="text-base font-semibold leading-snug text-foreground">
+            {en.dayMarked}
+          </p>
+          <ul className="space-y-1.5 text-base leading-relaxed text-foreground">
+            {markedSteps.map((item) => (
+              <li key={item.step} className="flex gap-2">
+                <span aria-hidden="true">✓</span>
+                <span className="min-w-0 wrap-break-word first-letter:uppercase">
+                  {item.step}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Link
+            href="/profile#profile-map"
+            className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-muted underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {en.dayPlan}
+          </Link>
+        </section>
+      )}
 
       {accepted && (
         <section className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-5">

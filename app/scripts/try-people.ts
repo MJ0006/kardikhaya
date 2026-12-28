@@ -358,7 +358,7 @@ async function main() {
       null,
       "map",
       mapSchema,
-      mapMessages(languageName, profile),
+      mapMessages(languageName, profile, []),
     ),
   );
   const trendResults = await timed("search(trend)", () =>

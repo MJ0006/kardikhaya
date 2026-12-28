@@ -2,14 +2,8 @@ import { clean, HttpError, handle } from "@/lib/http";
 import { basicsDone, type Answer } from "@/lib/interview";
 import { languages } from "@/lib/languages";
 import { makeProfile } from "@/lib/make-profile";
-import {
-  mapMessages,
-  mapSchema,
-  withEdits,
-  type BrandMap,
-  type Profile,
-} from "@/lib/prompts/profile";
-import { askJson } from "@/lib/sarvam";
+import { makeMap } from "@/lib/make-map";
+import { withEdits, type BrandMap, type Profile } from "@/lib/prompts/profile";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,7 +18,7 @@ export async function POST() {
     const supabase = await createClient();
     const { data: row, error: profileError } = await supabase
       .from("profiles")
-      .select("language, profile, built_from, skill_edit, goal_edit")
+      .select("language, profile, map, built_from, skill_edit, goal_edit")
       .eq("user_id", userId)
       .maybeSingle();
     if (profileError) throw profileError;
@@ -58,12 +52,7 @@ export async function POST() {
     const before = row.profile as Profile | null;
     const profile = await makeProfile(userId, lang.name, answers, before?.removed);
 
-    const map = await askJson<BrandMap>(
-      userId,
-      "map",
-      mapSchema,
-      mapMessages(lang.name, withEdits(profile, row)),
-    );
+    const map = await makeMap(userId, lang, withEdits(profile, row), row.map as BrandMap | null);
 
     const admin = createAdminClient();
     const save = admin

@@ -29,6 +29,12 @@ export function withProject(idea: Idea, projects: Project[]): Topic {
   return { ...idea, about: about ?? projects[0] };
 }
 
+// Ideas lead on from what is finished, never back to it.
+const withoutFinished = ({ marks, ...map }: BrandMap): BrandMap => ({
+  ...map,
+  next_steps: map.next_steps.filter((step) => !marks?.done.some((mark) => mark.step === step)),
+});
+
 export function ideasSchema(
   pillarNames: string[],
   gaps: string[],
@@ -96,7 +102,7 @@ export function ownTopicMessages(
 ${profile ? JSON.stringify(profile) : "(it has nothing to do with this wish)"}
 </profile>
 <map>
-${map ? JSON.stringify(map) : "(none)"}
+${map ? JSON.stringify(withoutFinished(map)) : "(none)"}
 </map>
 <wish>${wish}</wish>
 
@@ -133,7 +139,7 @@ export function ideasMessages(
 ${JSON.stringify(profile)}
 </profile>
 <map>
-${JSON.stringify(map)}
+${JSON.stringify(withoutFinished(map))}
 </map>
 <past_topics>
 ${pastBlock}
