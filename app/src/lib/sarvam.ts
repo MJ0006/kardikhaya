@@ -1,6 +1,6 @@
 import { SarvamAI, SarvamAIClient, SarvamAIError, SarvamAITimeoutError } from "sarvamai";
 import { languages, type LanguageCode } from "./languages";
-import { spend, spendMore } from "./spend";
+import { giveBack, spend, spendMore } from "./spend";
 
 let client: SarvamAIClient | undefined;
 
@@ -31,7 +31,26 @@ async function whenFree<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
+// Sarvam bills what it answers, not what it refuses, for example when the app has no credit left.
+async function refund(error: unknown, userId: string | null, kind: string, rupees: number): Promise<void> {
+  if (userId !== null && error instanceof SarvamAIError && error.statusCode !== undefined) {
+    await giveBack(userId, kind, rupees);
+  }
+}
+
+// Takes the price, then waits for a free place.
+async function paidCall<T>(userId: string | null, kind: string, rupees: number, call: () => Promise<T>): Promise<T> {
+  if (userId !== null) await spend(userId, kind, rupees);
+  try {
+    return await whenFree(call);
+  } catch (error) {
+    await refund(error, userId, kind, rupees);
+    throw error;
+  }
+}
+
 const TEXT_RUPEES = 0.15;
+const PRISM_RUPEES = 0.05;
 // A text takes 1 to 10 seconds, but about one call in some hundreds never comes back.
 const TEXT_TIMEOUT_S = 25;
 // Parts of a lesson took 3 to 4 seconds with the new voices. After this time the other voice reads it.
@@ -104,6 +123,7 @@ export async function askJson<T>(
         paid = false;
         continue;
       }
+      await refund(err, userId, "text", TEXT_RUPEES);
       throw err;
     }
   }
@@ -115,8 +135,7 @@ export async function decide(
   question: string,
   criteria: string[],
 ): Promise<{ score: number; probabilities: number[] }> {
-  if (userId !== null) await spend(userId, "decide", 0.05);
-  const res = await whenFree(() =>
+  const res = await paidCall(userId, "decide", PRISM_RUPEES, () =>
     getClient().decisions.create({
       model: "sarvam-prism",
       state,
@@ -141,16 +160,13 @@ export async function decide(
   };
 }
 
-const PRISM_RUPEES = 0.05;
-
 // Many questions about the same thing in one call.
 export async function judge(
   userId: string | null,
   state: Record<string, unknown>,
   questions: Record<string, SarvamAI.SystemOneQuestion>,
 ): Promise<Record<string, SarvamAI.SystemOneAnswer>> {
-  if (userId !== null) await spend(userId, "decide", PRISM_RUPEES);
-  const res = await whenFree(() =>
+  const res = await paidCall(userId, "decide", PRISM_RUPEES, () =>
     getClient().decisions.create({ model: "sarvam-prism", state, questions }),
   );
   if (userId !== null) {
@@ -191,8 +207,7 @@ export async function seeImage(
   question: string,
 ): Promise<string> {
   const dataUrl = `data:${mimeType};base64,${Buffer.from(bytes).toString("base64")}`;
-  if (userId !== null) await spend(userId, "image", 0.15);
-  const res = await whenFree(() =>
+  const res = await paidCall(userId, "image", 0.15, () =>
     getClient().chat.completionsV2({
       model: "glm5.3-flash",
       // Enough for a photo of a whole page with handwriting.
@@ -218,8 +233,7 @@ export async function readDocument(
   pages: number,
 ): Promise<string> {
   const c = getClient();
-  if (userId !== null) await spend(userId, "document", pages * PAGE_RUPEES);
-  const { job_id } = await whenFree(() =>
+  const { job_id } = await paidCall(userId, "document", pages * PAGE_RUPEES, () =>
     c.docAi.parse({
       file: [{ data: Buffer.from(bytes), filename }],
       output_format: "json",
@@ -271,8 +285,7 @@ export async function transcribe(
   file: SarvamAI.DictateRequest["file"],
   seconds: number,
 ): Promise<string> {
-  if (userId !== null) await spend(userId, "transcribe", seconds * VOICE_RUPEES_PER_SECOND);
-  const res = await whenFree(() =>
+  const res = await paidCall(userId, "transcribe", seconds * VOICE_RUPEES_PER_SECOND, () =>
     getClient().dictate.transcribe({
       file,
       language_code: "auto",
@@ -299,7 +312,6 @@ export async function speak(
   if (!lang) {
     throw new Error(`Unknown language code: ${code}`);
   }
-  if (userId !== null) await spend(userId, "speak", text.length * 0.002);
   const say = async (model: string, timeoutInSeconds?: number) => {
     const res = await getClient().textToSpeech.convert(
       {
@@ -317,15 +329,19 @@ export async function speak(
     }
     return Buffer.from(res.audios[0], "base64");
   };
-  if (newVoice) {
-    try {
-      return await say(newVoice, NEW_VOICE_TIMEOUT_S);
-    } catch (error) {
-      // Malayalam and Odia do not have it yet. The message of the error can hold the name of the model, which is not public.
-      console.error("The new voice failed", code, error instanceof SarvamAIError ? error.statusCode : "");
+  let voice = newVoice;
+  return paidCall(userId, "speak", text.length * 0.002, async () => {
+    if (voice) {
+      try {
+        return await say(voice, NEW_VOICE_TIMEOUT_S);
+      } catch (error) {
+        // Malayalam and Odia do not have it yet. The message of the error can hold the name of the model, which is not public.
+        console.error("The new voice failed", code, error instanceof SarvamAIError ? error.statusCode : "");
+        voice = undefined;
+      }
     }
-  }
-  return whenFree(() => say("bulbul:v4-flash"));
+    return say("bulbul:v4-flash");
+  });
 }
 
 export async function speakAs(

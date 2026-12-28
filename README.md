@@ -7,11 +7,11 @@ to learn and one task to apply it, checks the work you did, and helps you share 
 
 **Try it:** https://kardikhaya.vercel.app
 
-> **Status, 28 December 2026:** day 4 of 5 at the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), track "Learn a New Skill".
+> **Status, 29 December 2026:** day 5 of 5 at the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), track "Learn a New Skill".
 >
-> - **Online:** the start page, Google sign-in, 11 languages to choose from, free credits, the whole interview (questions read aloud, answers by voice or by typing), your profile with a brand map, and new ideas every day: choose one or type your own topic, and get a short lesson with one task and real links. You can hear the lesson, hand in your work as text, voice, a link, photos, a PDF or a Word file, and get feedback that the next day builds on. Finished work becomes posts, an image and a script for a short video, and you can record your own voice for it. A fact about you that is not right can be taken out.
+> - **Online:** the start page, Google sign-in, 11 languages to choose from, free credits, the whole interview (questions read aloud, answers by voice or by typing), your profile with a brand map, and new ideas every day: choose one or type your own topic, and get a short lesson in small steps from real web pages and videos, with one task. You can hear the lesson, hand in your work as text, voice, a link, photos, a PDF or a Word file, and get feedback that the next day builds on. Finished work becomes posts, an image and a script for a short video, and you can record your own voice for it. One map connects your topics, your finished days and your ideas, and you can mark the steps of your plan as done. A fact about you that is not right can be taken out.
 > - **Without signing in:** [a finished example](https://kardikhaya.vercel.app/sample).
-> - **Next:** the voice coach.
+> - **Built, but not switched on yet:** the voice coach for today's task.
 
 ## Why
 
@@ -24,8 +24,8 @@ you learned, and nobody asks whether you did.
 2. **Learn.** Get new ideas picked for you every day. Choose one, and the app reads web pages and YouTube videos about it and turns them into a lesson in small steps, each with its link or video and a question.
 3. **Apply.** Do one task that uses it, or set your own.
 4. **Prove.** Send your work as text, voice, a link, a document or photos, and get feedback on it.
-5. **Get help.** Talk to a voice coach who knows today's task.
-6. **Share.** Turn finished work into posts, an image, and scripts for a short and a full YouTube video.
+5. **Get help.** Talk to a voice coach who knows today's task. (Built, but not switched on yet.)
+6. **Share.** Turn finished work into posts, an image, and a script for a short video.
 
 The next topic builds on the feedback from the last one.
 
@@ -41,7 +41,7 @@ The next topic builds on the feedback from the last one.
 | Token Factory | looks at submitted photos | online |
 | Content Studio | voice-over in your own voice, only with your consent | connected and tested |
 | Mayura | buttons and menus in 11 languages | connected and tested |
-| Voice Agents | the coach | planned |
+| Voice Agents | the coach: helps with today's task and asks what you learned | built, not switched on yet |
 
 All calls are in [app/src/lib/sarvam.ts](app/src/lib/sarvam.ts).
 
@@ -78,6 +78,7 @@ A [treg](https://treg.to) token is optional: without it, lessons have no links.
    | `SUPABASE_SECRET_KEY` | its secret key |
    | `DAILY_RUPEE_CAP` | the most the app may spend on Sarvam in 24 hours, in rupees, for example `150`. Empty means no paid calls |
    | `TREG_TOKEN` | optional |
+   | `COACH_API_KEY`, `COACH_ORG`, `COACH_WORKSPACE`, `COACH_APP` | optional: your own agent in Sarvam Voice Agents. Without all four, the app shows no coach |
 
 3. In Supabase, open the SQL editor and run [app/supabase/schema.sql](app/supabase/schema.sql). It makes the tables and the access rules.
 4. In the Google Cloud console, make an OAuth client for a web application. Its redirect address is your Supabase address followed by `/auth/v1/callback`.

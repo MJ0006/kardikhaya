@@ -172,10 +172,7 @@ async function ProfileSession() {
 
       {hasNew && (
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
-          <h1 className="wrap-break-word text-2xl font-bold leading-snug tracking-tight text-foreground sm:text-3xl">
-            {profile ? en.profileUpdating : en.profileMaking}
-          </h1>
-          <BuildProfile key={`${language}:${used}`} />
+          <BuildProfile key={`${language}:${used}`} title={profile ? en.profileUpdating : en.profileMaking} />
         </section>
       )}
 

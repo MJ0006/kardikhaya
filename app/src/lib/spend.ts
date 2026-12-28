@@ -43,6 +43,31 @@ export async function spendMore(
   if (error) console.error(error);
 }
 
+// Takes back the price of a call that Sarvam refused. Calls of one kind with the same price are alike, so the newest one goes.
+export async function giveBack(
+  userId: string,
+  kind: string,
+  rupees: number,
+): Promise<void> {
+  const calls = () => createAdminClient().from("api_calls");
+  // Calls that are refused at the same moment find the same line. Only one of them can remove it, and the others look again.
+  for (;;) {
+    const { data: last, error } = await calls()
+      .select("id")
+      .eq("user_id", userId)
+      .eq("kind", kind)
+      .eq("rupees", rupees)
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) return console.error(error);
+    if (!last) return;
+    const { data: gone, error: deleteError } = await calls().delete().eq("id", last.id).select("id");
+    if (deleteError) return console.error(deleteError);
+    if (gone.length > 0) return;
+  }
+}
+
 export async function creditsLeft(userId: string): Promise<number> {
   const admin = createAdminClient();
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
