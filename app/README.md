@@ -6,7 +6,7 @@ Each folder has one job. How to start the project is in the [main README](../REA
 app/
 ├─ public/              icons and the file that lets phones install the site
 ├─ supabase/            database tables and access rules
-├─ scripts/             checks we run by hand: API tests, topic quality, access, translation
+├─ scripts/             checks we run by hand: API tests, topic quality, access, translation; and deleting a person's data
 │  ├─ people/           invented test people
 │  └─ mine/             the owner's own test answers, recordings and files; never in Git
 └─ src/
@@ -21,3 +21,15 @@ app/
    │  └─ supabase/      database connections
    └─ messages/         buttons and labels, one file per language
 ```
+
+## Delete a person's data
+
+Run in `app/`:
+
+```text
+npx tsx --env-file=../.env scripts/delete-person.ts someone@example.com            shows what there is
+npx tsx --env-file=../.env scripts/delete-person.ts someone@example.com --delete   deletes it for good
+```
+
+This deletes the account (along with profile and usage rows), answers, days, and uploaded files.
+It does not delete copies kept by Sarvam: Sarvam deletes its copies of documents by itself after 45 days.
