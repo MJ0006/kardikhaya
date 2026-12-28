@@ -13,12 +13,12 @@ export function MakeContent({
   kind: "posts" | "video";
 }) {
   const router = useRouter();
-  const [tooLittle, setTooLittle] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
 
-  if (tooLittle) {
+  if (message !== null) {
     return (
       <p role="status" className="text-base leading-relaxed text-foreground">
-        {en.contentTooLittle}
+        {message}
       </p>
     );
   }
@@ -30,9 +30,13 @@ export function MakeContent({
       body={{ kind }}
       onDone={(reply) => {
         if (typeof reply !== "object" || reply === null) return;
-        const data = reply as { done?: boolean; too_little?: boolean };
+        const data = reply as { done?: boolean; too_little?: boolean; unfinished?: boolean };
         if (data.too_little) {
-          setTooLittle(true);
+          setMessage(en.contentTooLittle);
+          return;
+        }
+        if (data.unfinished) {
+          setMessage(en.contentUnfinished);
           return;
         }
         if (data.done) {

@@ -1,3 +1,4 @@
+import { hasGaps } from "./check-work";
 import { cutTo, LIMITS, secondsOf, trimShots, type Shot } from "./fit";
 import { inEnglish } from "./in-english";
 import { hasOtherLetters, hasOwnLetters } from "./languages";
@@ -152,10 +153,19 @@ export async function withoutNames(userId: string | null, source: Source): Promi
 // Their work says too little: "3, Rui" gives no post.
 export class TooLittle extends Error {}
 
+// Their work still has gaps, such as "Hi {Name}". The posts said that this email was sent, 6 times in 6, and still 1 time in 9 when they were told that it is a draft.
+export class Unfinished extends Error {}
+
+async function readySource(userId: string | null, given: Source): Promise<Source> {
+  const [source, gaps] = await Promise.all([withoutNames(userId, given), hasGaps(userId, given.work)]);
+  if (gaps) throw new Unfinished();
+  return source;
+}
+
 const TRIES = 2;
 
 export async function makePosts(userId: string | null, given: Source): Promise<Posts> {
-  const source = await withoutNames(userId, given);
+  const source = await readySource(userId, given);
   for (let i = 0; i < TRIES; i++) {
     const raw = await inLanguage(source.languageName, () =>
       askJson<RawPosts>(userId, "posts", postsSchema, postsMessages(source)),
@@ -210,7 +220,7 @@ async function pictures(userId: string | null, parts: string[], said: string[]):
 }
 
 export async function makeVideo(userId: string | null, given: Source): Promise<Video> {
-  const source = await withoutNames(userId, given);
+  const source = await readySource(userId, given);
   for (let i = 0; i < TRIES; i++) {
     const raw = await inLanguage(source.languageName, () =>
       askJson<RawVideo>(userId, "video", videoSchema, videoMessages(source)),

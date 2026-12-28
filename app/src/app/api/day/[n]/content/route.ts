@@ -1,7 +1,7 @@
 import { isAccepted } from "@/lib/days";
 import { HttpError, handle } from "@/lib/http";
 import { languages } from "@/lib/languages";
-import { makePosts, makeVideo, TooLittle } from "@/lib/make-content";
+import { makePosts, makeVideo, TooLittle, Unfinished } from "@/lib/make-content";
 import type { Posts, Source, Video } from "@/lib/prompts/content";
 import type { Feedback } from "@/lib/prompts/feedback";
 import type { Topic } from "@/lib/prompts/ideas";
@@ -92,6 +92,9 @@ export async function POST(
     } catch (error) {
       if (error instanceof TooLittle) {
         return { too_little: true };
+      }
+      if (error instanceof Unfinished) {
+        return { unfinished: true };
       }
       throw error;
     }

@@ -55,6 +55,14 @@ export const hasPage = (work: string) => work.search(HEADS) !== -1;
 // A web page has words of the website too. 11 of 15 texts about GitHub pages praised "You can’t perform that action at this time.", so a page is told and never quoted, like a photo.
 const pagesIn = (work: string) => work.match(/^Web page .*:$/gm)?.length ?? 0;
 
+const PARTS = new RegExp(`^(?=(?:Web page|Document) .*:$|${PHOTO_HEAD}$)`, "m");
+export const withoutPages = (work: string) =>
+  work
+    .split(PARTS)
+    .filter((part) => !part.startsWith("Web page "))
+    .join("")
+    .trim();
+
 const MAX_PAGES = 5;
 
 // There is one box for a link, and whoever has three writes the others into the text.

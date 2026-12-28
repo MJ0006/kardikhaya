@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { feedbackMessages, feedbackSchema, hasLabel, linksOf, nextStep, PHOTO_HEAD, plainPage, tidy, toFeedback, type Judged } from "./prompts/feedback";
+import { feedbackMessages, feedbackSchema, hasLabel, linksOf, nextStep, PHOTO_HEAD, plainPage, tidy, toFeedback, withoutPages, type Judged } from "./prompts/feedback";
 import type { Topic } from "./prompts/ideas";
 import type { Lesson } from "./prompts/lesson";
 
@@ -116,4 +116,10 @@ it("asks what came out when somebody only says that it is done, and does not sen
     fixes: ["What price came out? How many hours?"],
     next: [],
   });
+});
+
+it("leaves web pages out when it looks for gaps, and keeps their own words, documents and photos", () => {
+  const work = `Hi {Name}\n\nWeb page https://a.example/:\n# Kit\nAPI_KEY=<your-key>\n\nDocument letter.pdf:\nDear Asha\n\n${PHOTO_HEAD}\nTo: Rahul`;
+  expect(withoutPages(work)).toBe(`Hi {Name}\n\nDocument letter.pdf:\nDear Asha\n\n${PHOTO_HEAD}\nTo: Rahul`);
+  expect(withoutPages("Web page https://a.example/:\nHello [Your Name]")).toBe("");
 });

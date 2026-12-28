@@ -12,6 +12,7 @@ import {
   PHOTO_HEAD,
   plainPage,
   toFeedback,
+  withoutPages,
   type Feedback,
   type Judged,
   type RawFeedback,
@@ -67,6 +68,25 @@ export async function readWork(
     unread: pages.includes(null),
     unread_file: read.some((file) => file.text === null),
   };
+}
+
+// An email to "{Name}", signed "[Your Name]", counted as sent. Drafts had 0.93 and more, a template that was used already 0.58 at most.
+// Without web pages, because "API_KEY=<your-key>" on a page is no gap of theirs.
+export async function hasGaps(userId: string | null, evidence: string): Promise<boolean> {
+  const own = withoutPages(evidence);
+  if (own === "") return false;
+  const { gaps } = await judge(
+    userId,
+    { what_they_sent: own },
+    {
+      gaps: {
+        type: "noul",
+        instructions:
+          "Is what_they_sent itself an unfinished text, in which this person still has to put a name or other words where [Your Name], {Name} or ___ stands?",
+      },
+    },
+  );
+  return gaps?.type === "noul" && gaps.noul >= 0.85;
 }
 
 // One wide question ("Was the task applied?") let "Done." and the copied task pass in 11 of 34 tests. Two narrow ones found all of them.
@@ -169,7 +189,7 @@ export async function judgeWork(
       }),
     },
   );
-  const [answers, made] = await Promise.all([answersCall, madeCall]);
+  const [answers, made, gaps] = await Promise.all([answersCall, madeCall, hasGaps(userId, evidence)]);
   const { did, how_far, stuck, practises } = answers;
   const sure = (name: string, from = answers) => {
     const answer = from[name];
@@ -190,12 +210,15 @@ export async function judgeWork(
   const bare = empty || onlyOrders || isForm;
   // Pages with the work had 0.48 and more, other pages 0.09 at most.
   const isMade = made !== null && sure("step", made) >= 0.3;
+  const reached = verdict(isMade ? 1 : did.noul, probabilities["1"] ?? 0, probabilities["2"] ?? 0);
   return {
     applied: offTopic
       ? "off topic"
       : bare
         ? "no"
-        : verdict(isMade ? 1 : did.noul, probabilities["1"] ?? 0, probabilities["2"] ?? 0),
+        : reached === "yes" && gaps
+          ? "partly"
+          : reached,
     stuck: stuck?.type === "noul" && stuck.noul >= 0.5,
     bare,
   };

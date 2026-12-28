@@ -213,6 +213,7 @@
   "readDownload": "Download my recording",
   "readPlay": "Your recording",
   "contentTooLittle": "You sent only a few words this time, and I do not want to make anything up. With one or two more sentences on your next day, I can write this for you.",
+  "contentUnfinished": "What you sent still has gaps to fill in, such as [Your Name], and I do not want to tell others that it is finished. Fill them in, and send the finished one with your next day. Then I can write this for you.",
   "samplePosts": "Meena's posts",
   "sampleVideo": "Meena's video script"
 }
