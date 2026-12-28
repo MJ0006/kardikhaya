@@ -124,7 +124,55 @@
         "Today you pick 1 painting from your trunk. You work out 1 price for it and write it down. You can see it worked when you hold 1 card with 1 real number."
       ],
       "about_price": true,
-      "about_investing": false
+      "about_investing": false,
+      "goal_link": "Your small exhibition needs a price next to every picture, and this gives you the first one.",
+      "parts": [
+        {
+          "title": "List your 3 costs",
+          "teach": "Pick 1 painting from your trunk. List the time, the paint cost, and the paper cost for that 1 painting.",
+          "source": 0,
+          "at": 58,
+          "ask": {
+            "question": "You want to price 1 painting. What do you write down?",
+            "answers": [
+              "Only the paint and the paper",
+              "The paint, the paper and your hours",
+              "What a friend would pay for it"
+            ],
+            "right": 1,
+            "because": "Without your hours you work for nothing, and a friend can only guess."
+          }
+        },
+        {
+          "title": "Add them up",
+          "teach": "Add these 3 amounts together to get 1 price.",
+          "source": 1,
+          "ask": {
+            "question": "Your work is 400 rupees, and the paint and paper are 300 rupees. Where does your price start?",
+            "answers": [
+              "At 700 rupees",
+              "At 400 rupees",
+              "At 300 rupees"
+            ],
+            "right": 0,
+            "because": "The price has to pay for your time and for the materials."
+          }
+        },
+        {
+          "title": "Write the price on a card",
+          "teach": "Write this price on a small card next to the painting. This works because it turns your hidden work into 1 real number that buyers can see.",
+          "ask": {
+            "question": "A visitor asks what the picture costs. What do you do?",
+            "answers": [
+              "Ask what they want to pay",
+              "Say that you are not sure yet",
+              "Show the card and say the price"
+            ],
+            "right": 2,
+            "because": "A clear price is easier to trust than a question."
+          }
+        }
+      ]
     },
     "submission": "I took the small painting of Umiam lake and timed myself with the kitchen clock. The sky took 2 hours, the hills 3 hours and the lake 1 hour. I wrote the sum on a paper and put it next to the painting. My neighbour Bina looked at it and said the price is too low.",
     "feedback": {
@@ -163,7 +211,18 @@
           "seconds": 7
         }
       ]
-    }
+    },
+    "resources": [
+      {
+        "title": "How to Price Your Art (in Just 6 Minutes)",
+        "url": "https://www.youtube.com/watch?v=HA6Xmn2WIcM",
+        "video": "HA6Xmn2WIcM"
+      },
+      {
+        "title": "How to Price Your Artwork: A Beginner's Guide",
+        "url": "https://www.theartleague.org/blog/2016/05/20/how-to-price-your-artwork-a-beginners-guide/"
+      }
+    ]
   },
   "next": [
     {

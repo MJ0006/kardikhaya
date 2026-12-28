@@ -63,7 +63,7 @@ export default function SamplePage() {
           n={1}
           title={sample.day.topic.title}
           lesson={lesson}
-          links={[]}
+          links={sample.day.resources}
           files={[
             "/sample/lesson-1.mp3",
             "/sample/lesson-2.mp3",

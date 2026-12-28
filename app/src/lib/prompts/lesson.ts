@@ -3,12 +3,17 @@ import { hasOtherLetters, hasOwnLetters, type LanguageCode } from "../languages"
 import { system } from "./common";
 import type { Topic } from "./ideas";
 import type { Profile } from "./profile";
+import type { Part } from "./teach";
 
 export type SubmitAs = "text" | "voice" | "link" | "image" | "document";
 export type RecordHow = "camera" | "screen" | "hands";
 
 export type Lesson = {
+  // The second one is the method. In lessons since 28 December it is also there in parts.
   paragraphs: string[];
+  parts?: Part[];
+  // How it brings them closer to their goal.
+  goal_link?: string;
   steps: string[];
   task: string;
   minutes: number;
@@ -28,7 +33,6 @@ export type Lesson = {
 // What the model fills in. The five texts of the lesson have names, because a list of five with a number of words came back stretched.
 export type RawLesson = {
   opening: string;
-  parts: string[];
   why: string;
   // Only in a lesson about a price.
   made_of?: string;
@@ -60,7 +64,6 @@ export function lessonSchema(topic: Topic) {
     // Not in a lesson about a price, whose task was always small: 6 of 10 examples then added hours to money.
     ...(!isAboutPrice(topic) && { task: text }),
     opening: paragraph,
-    parts: { type: "array", items: paragraph, minItems: 2, maxItems: 4 },
     why: paragraph,
     // Filled in before the example, and in digits, so that our own code can count again.
     ...(isAboutPrice(topic) && {
@@ -132,12 +135,12 @@ export function withSum(sum: string, example: string): string {
   return complete ? example : `${example} ${sum}`;
 }
 
-export function toLesson(raw: RawLesson): Lesson {
-  const { opening, parts, why, sum, mistake, today, steps, task, minutes, done_when, submit_as, record } = raw;
+export function toLesson(raw: RawLesson, method: string[]): Lesson {
+  const { opening, why, sum, mistake, today, steps, task, minutes, done_when, submit_as, record } = raw;
   const example = sum ? withSum(sum, raw.example) : raw.example;
   return {
     // The last part is sometimes the same as why.
-    paragraphs: [opening, [...new Set([...parts, why])].join(" "), example, mistake, today],
+    paragraphs: [opening, [...new Set([...method, why])].join(" "), example, mistake, today],
     steps,
     task,
     minutes,
@@ -147,23 +150,40 @@ export function toLesson(raw: RawLesson): Lesson {
   };
 }
 
+// An example that is only the method once more: half of its sentences stand there already.
+export function repeats(example: string, method: string[]): boolean {
+  const sentences = (text: string) => text.split(/(?<=[.!?।॥])\s+/).map((s) => s.trim().toLowerCase());
+  const known = new Set(method.flatMap(sentences));
+  const told = sentences(example);
+  return told.filter((sentence) => known.has(sentence)).length * 2 >= told.length;
+}
+
 // 1 lesson in 24 came in Hindi for somebody who had chosen English, and one said "made_of: material 250".
 export function isMixedUp(
   languageName: string,
   { paragraphs, steps, task, done_when }: Pick<Lesson, "paragraphs" | "steps" | "task" | "done_when">,
 ): boolean {
-  const all = [...paragraphs, ...steps, task, done_when].join("\n");
+  return isInWrongLanguage(languageName, [...paragraphs, task], [...steps, done_when]);
+}
+
+// Short texts, such as a name or a number, may have no letters of the language at all.
+export function isInWrongLanguage(languageName: string, long: string[], short: string[]): boolean {
+  const all = [...long, ...short].join("\n");
   return (
     hasOtherLetters(languageName, all) ||
-    [...paragraphs, task].some((text) => !hasOwnLetters(languageName, text)) ||
-    /\b(made_of|done_when|submit_as|for_whom|last_feedback)\b|<\/?(idea|person|project)>/.test(all)
+    long.some((text) => !hasOwnLetters(languageName, text)) ||
+    /\b(made_of|done_when|submit_as|for_whom|last_feedback)\b|<\/?(idea|person|project|method|learn|source_\d)>/.test(all)
   );
 }
+
+export const INVESTING_RULES = `
+This lesson is about investing, and people can lose their money. Teach how to look at an investment and check it, never which one to choose. Coins, funds, shares and projects may be named as something to take a look at, never as a good one, a pick or a tip. Never tell anybody to put money in, to buy or to start a payment, and name no amount to invest. The task, the steps and done_when are only about checking and writing down what was found. Whatever they show to others says what they checked, not what to buy.`;
 
 export function lessonMessages(
   languageName: string,
   topic: Topic,
   profile: Profile,
+  method: string[],
   lastFeedback: string | null,
   aboutInvesting: boolean,
 ): SarvamAI.ChatCompletionRequestMessage[] {
@@ -173,16 +193,15 @@ export function lessonMessages(
   // A topic from another part of life. The rest of the profile would only pull the lesson away from it.
   const alone = about.experience === "";
   const idea = alone ? { learn: rest.learn, title: rest.title } : rest;
-  const investingRules = aboutInvesting
-    ? `
-This lesson is about investing, and people can lose their money. Teach how to look at an investment and check it, never which one to choose. Coins, funds, shares and projects may be named as something to take a look at, never as a good one, a pick or a tip. Never tell anybody to put money in, to buy or to start a payment, and name no amount to invest. The task, the steps and done_when are only about checking and writing down what was found. Whatever they show to others says what they checked, not what to buy.`
-    : "";
+  const investingRules = aboutInvesting ? INVESTING_RULES : "";
   const opening = alone
     ? "what they will be able to do after this lesson, and what they need for it."
     : "one real moment from <project> that belongs to this idea, and what this method could change about it.";
   const example = alone
     ? "the method done once from start to finish on an everyday example."
-    : `the method done once from start to finish on their own work from <project>, for ${about.for_whom}.`;
+    : isAboutPrice(topic)
+      ? `the method done once from start to finish on their own work from <project>, for ${about.for_whom}.`
+      : `the method done once on their own work from <project>, for ${about.for_whom}, up to the finished result. What one writes or says in it stands there word for word.`;
   const price = isAboutPrice(topic);
   const oneTask = price
     ? ""
@@ -197,7 +216,7 @@ This lesson is about investing, and people can lose their money. Teach how to lo
     : "what they see in front of them the moment they finish their own last step, before anybody has answered. 1 sentence.";
   const sum = price
     ? `
-- made_of: what the price in the example is made of when it is worked out as in parts, each with its amount.
+- made_of: what the price in the example is made of when it is worked out as in <method>, each with its amount.
 - sum: the same as one calculation with its result, in digits.`
     : "";
 
@@ -218,13 +237,15 @@ ${alone ? "(what they told so far has nothing to do with this idea)" : JSON.stri
 <project>
 ${JSON.stringify(about)}
 </project>
+<method>
+${method.join("\n")}
+</method>
 <last_feedback>
 ${lastFeedback ?? "(none)"}
 </last_feedback>
 
-Write the lesson for the chosen idea. It teaches the method in learn, which is new to them; what stands in known they can do already. Talk to them with "you", warmly and plainly, like a good teacher at their table.
+Write the lesson around <method>, which they have just read step by step. The method is new to them; what stands in known they can do already. Talk to them with "you", warmly and plainly, like a good teacher at their table.
 ${oneTask}- opening: ${opening} 2 or 3 sentences.
-- parts: the method in 2 to 4 parts, in the order in which they are done. Each one says what to do and how to do it well, in 1 or 2 sentences.
 - why: why this method works. 1 sentence.${sum}
 - example: ${example}${sum && " It says each amount in sum and what it is for."} It has the real words and numbers in it. 3 to 6 sentences.
 - mistake: what beginners get wrong with this method, how to notice it and how to put it right. 2 to 4 sentences.

@@ -1,6 +1,6 @@
 import { inEnglish } from "./in-english";
 import { hasOtherLetters, hasOwnLetters } from "./languages";
-import { isTooMuch, misusesNumbers, pagesFor, pickIdeas, type Page } from "./pick";
+import { inventsResults, isTooMuch, misusesNumbers, pickIdeas, type Page } from "./pick";
 import { system } from "./prompts/common";
 import {
   ideasMessages,
@@ -16,12 +16,16 @@ import {
   isMixedUp,
   lessonMessages,
   lessonSchema,
+  repeats,
   toLesson,
   type Lesson,
   type RawLesson,
 } from "./prompts/lesson";
 import type { BrandMap, Profile } from "./prompts/profile";
 import { askJson, decide } from "./sarvam";
+import { research } from "./sources";
+import { LimitError } from "./spend";
+import { makeParts } from "./teach";
 import { search } from "./treg";
 
 // Three ideas, the best first. After the first day, the first one goes on from the last feedback: as one line among many in the prompt, it was forgotten in 6 of 6 tests.
@@ -168,12 +172,13 @@ Say the same in ${languageName}:
   return { ...topic, ...now, first_title };
 }
 
-// A lesson is written again when it is in the wrong language, when the sum of its price is wrong, or when its task is too much for one sitting. After the fourth time, or when the check itself fails, the lesson counts as it is.
+// A lesson is written again when it is in the wrong language, when the sum of its price is wrong, when its task is too much for one sitting, or when its example says the method once more or invents a result. After the fourth time, or when the check itself fails, the lesson counts as it is.
 async function writeLesson(
   userId: string | null,
   languageName: string,
   topic: Topic,
   profile: Profile,
+  method: string[],
   lastFeedback: string | null,
   aboutInvesting: boolean,
 ): Promise<Lesson> {
@@ -182,29 +187,32 @@ async function writeLesson(
       userId,
       "lesson",
       lessonSchema(topic),
-      lessonMessages(languageName, topic, profile, lastFeedback, aboutInvesting),
+      lessonMessages(languageName, topic, profile, method, lastFeedback, aboutInvesting),
     );
   const about_price = isAboutPrice(topic);
   let raw = await write();
   try {
     for (let again = 0; again < 3; again++) {
-      const lesson = toLesson(raw);
+      const lesson = toLesson(raw, method);
       const wrong =
         isMixedUp(languageName, lesson) ||
         (about_price
           ? !addsUp(raw.sum ?? "", raw.example) ||
             (await misusesNumbers(userId, topic, lesson.paragraphs[2]))
-          : await isTooMuch(userId, lesson));
+          : repeats(lesson.paragraphs[2], method) ||
+            (await isTooMuch(userId, lesson)) ||
+            (topic.about.experience !== "" &&
+              (await inventsResults(userId, topic, lesson.paragraphs[2]))));
       if (!wrong) break;
       raw = await write();
     }
   } catch (error) {
     console.error(error);
   }
-  return { ...toLesson(raw), ...(about_price && { about_price }) };
+  return { ...toLesson(raw, method), ...(about_price && { about_price }) };
 }
 
-// Without links the lesson is still a lesson, so a failed search never stops it.
+// First the sources, then the method out of them, then the example and the task out of the method. Written side by side, no lesson had ever seen a source.
 export async function makeLesson(
   userId: string | null,
   languageName: string,
@@ -212,33 +220,50 @@ export async function makeLesson(
   profile: Profile,
   lastFeedback: string | null,
 ): Promise<{ lesson: Lesson; resources: Page[] }> {
-  const { score } = await decide(
-    userId,
-    { title: topic.title, learn: topic.learn, line_of_work: topic.trade },
-    "Does this lesson deal with crypto, coins, airdrops, test nets, shares, funds or any other investment?",
-    ["No.", "Partly.", "Yes."],
-  );
-  const aboutInvesting = score >= 1;
-  // Everything the prompt of the lesson shows. search_phrase is English already, and our code reads it.
+  // Everything the prompts show. search_phrase is English already, and our code reads it.
   // The old title could bring back a wrong fact, or the old language.
   const { search_phrase, ...idea } = { ...topic, first_title: undefined, own: undefined };
   const { summary, known, goal, phrases } = profile;
   const person = { summary, known, goal, phrases };
-  const [resources, lesson] = await Promise.all([
-    pagesFor(userId, topic).catch((error) => {
-      console.error(error);
-      return [];
-    }),
-    inEnglish(userId, languageName, { idea, person, lastFeedback }).then((now) =>
-      writeLesson(
-        userId,
-        languageName,
-        { ...now.idea, search_phrase },
-        { ...profile, ...now.person },
-        now.lastFeedback,
-        aboutInvesting,
-      ),
+  const [{ score }, now] = await Promise.all([
+    decide(
+      userId,
+      { title: topic.title, learn: topic.learn, line_of_work: topic.trade },
+      "Does this lesson deal with crypto, coins, airdrops, test nets, shares, funds or any other investment?",
+      ["No.", "Partly.", "Yes."],
     ),
+    inEnglish(userId, languageName, { idea, person, lastFeedback }),
   ]);
-  return { resources, lesson: { ...lesson, about_investing: aboutInvesting } };
+  const aboutInvesting = score >= 1;
+  const what = { ...now.idea, search_phrase };
+  // Without sources the lesson is still a lesson, so a failed search never stops it.
+  const { sources, steps } = await research(userId, what).catch((error) => {
+    if (error instanceof LimitError) throw error;
+    console.error(error);
+    return { sources: [], steps: [] };
+  });
+  // A topic from another part of life has nothing to do with their goal.
+  const own = what.about.experience !== "";
+  const { goal_link, parts } = await makeParts(
+    userId,
+    languageName,
+    what,
+    own ? now.person.goal : "",
+    own ? now.person.known : [],
+    steps,
+    aboutInvesting,
+  );
+  const lesson = await writeLesson(
+    userId,
+    languageName,
+    what,
+    { ...profile, ...now.person },
+    parts.map((part) => part.teach),
+    now.lastFeedback,
+    aboutInvesting,
+  );
+  return {
+    resources: sources.map(({ title, url, video }) => ({ title, url, ...(video && { video }) })),
+    lesson: { ...lesson, parts, ...(goal_link && { goal_link }), about_investing: aboutInvesting },
+  };
 }

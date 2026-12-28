@@ -1,4 +1,5 @@
 import { HearLesson } from "@/components/HearLesson";
+import { LessonSteps } from "@/components/LessonSteps";
 import { capitals } from "@/lib/languages";
 import type { Page } from "@/lib/pick";
 import type { Lesson, RecordHow } from "@/lib/prompts/lesson";
@@ -26,7 +27,17 @@ export function LessonView({
   heading?: "h1" | "h2";
 }) {
   const Heading = heading;
+  const SectionHeading = heading === "h1" ? "h2" : "h3";
   const dayLabel = en.dayTitle.replace("{n}", String(n));
+  const parts = lesson.parts && lesson.parts.length > 0 ? lesson.parts : null;
+  const used = new Set(
+    parts?.flatMap((part) => (part.source !== undefined ? [part.source] : [])) ??
+      [],
+  );
+  const shownLinks = parts
+    ? links.filter((_, index) => !used.has(index))
+    : links;
+  const linksHeading = parts ? en.lessonMore : en.lessonLinks;
 
   return (
     <>
@@ -44,16 +55,64 @@ export function LessonView({
         ) : (
           <HearLesson key={lesson.paragraphs[0]} n={n} />
         )}
-        <div className="flex flex-col gap-3">
-          {lesson.paragraphs.map((paragraph, index) => (
-            <p
-              key={`${index}:${paragraph}`}
-              className="wrap-break-word text-base leading-relaxed text-foreground first-letter:uppercase"
-            >
-              {capitals(paragraph)}
-            </p>
-          ))}
-        </div>
+        {parts ? (
+          <>
+            {lesson.paragraphs[0] && (
+              <p className="wrap-break-word text-base leading-relaxed text-foreground first-letter:uppercase">
+                {capitals(lesson.paragraphs[0])}
+              </p>
+            )}
+            {lesson.goal_link && (
+              <div className="flex flex-col gap-1 rounded-xl border border-border bg-background p-4">
+                <p className="text-sm font-bold text-muted">{en.lessonGoal}</p>
+                <p className="wrap-break-word text-base leading-relaxed text-foreground first-letter:uppercase">
+                  {capitals(lesson.goal_link)}
+                </p>
+              </div>
+            )}
+            <LessonSteps
+              key={lesson.paragraphs[0]}
+              n={n}
+              parts={parts}
+              links={links}
+              heading={SectionHeading}
+            />
+            {links.length === 0 && (
+              <p className="text-sm leading-relaxed text-muted">
+                {en.lessonNoSources}
+              </p>
+            )}
+            {(
+              [
+                [en.lessonExample, lesson.paragraphs[2]],
+                [en.lessonMistake, lesson.paragraphs[3]],
+                [en.lessonToday, lesson.paragraphs[4]],
+              ] as const
+            ).map(([label, text]) =>
+              text ? (
+                <div key={label} className="flex flex-col gap-1">
+                  <SectionHeading className="text-sm font-semibold uppercase tracking-wider text-muted">
+                    {label}
+                  </SectionHeading>
+                  <p className="wrap-break-word text-base leading-relaxed text-foreground first-letter:uppercase">
+                    {capitals(text)}
+                  </p>
+                </div>
+              ) : null,
+            )}
+          </>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {lesson.paragraphs.map((paragraph, index) => (
+              <p
+                key={`${index}:${paragraph}`}
+                className="wrap-break-word text-base leading-relaxed text-foreground first-letter:uppercase"
+              >
+                {capitals(paragraph)}
+              </p>
+            ))}
+          </div>
+        )}
         {lesson.about_investing && (
           <p
             role="note"
@@ -69,13 +128,13 @@ export function LessonView({
         )}
       </section>
 
-      {links.length > 0 && (
+      {shownLinks.length > 0 && (
         <section className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-5">
           <h2 className="text-xl font-bold tracking-tight text-foreground">
-            {en.lessonLinks}
+            {linksHeading}
           </h2>
           <ul className="flex flex-col gap-2">
-            {links.map((link, index) => (
+            {shownLinks.map((link, index) => (
               <li key={`${index}:${link.url}`}>
                 <a
                   href={link.url}
@@ -96,7 +155,11 @@ export function LessonView({
         </section>
       )}
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
+      {/* The number, because Next.js keeps the pages of other days hidden in the same document. */}
+      <section
+        id={`task-${n}`}
+        className="flex scroll-mt-4 flex-col gap-4 rounded-2xl border border-border bg-surface p-5"
+      >
         <h2 className="text-xl font-bold tracking-tight text-foreground">
           {en.taskTitle}
         </h2>

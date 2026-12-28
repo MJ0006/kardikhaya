@@ -3,7 +3,7 @@ import { hasOldFacts, ideaList, isAccepted, verdict, withoutFacts } from "./days
 import { hasOtherLetters } from "./languages";
 import { threeBest } from "./pick";
 import { withProject, type Idea, type Topic } from "./prompts/ideas";
-import { addsUp, isMixedUp, lessonMessages, lessonSchema, withSum, type Lesson } from "./prompts/lesson";
+import { addsUp, isMixedUp, lessonMessages, lessonSchema, repeats, withSum, type Lesson } from "./prompts/lesson";
 import { withEdits, type Profile } from "./prompts/profile";
 
 describe("isAccepted", () => {
@@ -79,7 +79,7 @@ describe("the lesson", () => {
   // The model repeated such words to the reader: "You do not add other offers", "for example" in a Telugu sentence.
   it("is asked for without forbidding anything and without words to copy", () => {
     for (const other of [{}, { title: "sew a blouse", search_phrase: "sew a blouse" }]) {
-      const asked = lessonMessages("Telugu", { ...topic, ...other }, profile, null, false)[1].content as string;
+      const asked = lessonMessages("Telugu", { ...topic, ...other }, profile, ["Count the hours."], null, false)[1].content as string;
       expect(asked).not.toMatch(/\b(never|do not|don't|must not|avoid|without)\b(?! numbers in front)|for example|such as/i);
     }
   });
@@ -99,6 +99,12 @@ it("finds a lesson in the wrong language, or with a label of our own prompt", ()
   expect(isMixedUp("हिन्दी", lesson("आप 1 blouse का rate card बनाएं।"))).toBe(false);
   expect(isMixedUp("हिन्दी", lesson("Write 1 rate card."))).toBe(true);
   expect(isMixedUp("हिन्दी", lesson("कीमत समझाएं। made_of: material 250 रुपये।"))).toBe(true);
+});
+
+it("finds an example that only says the method once more", () => {
+  const method = ["You find a bug. You fix it.", "You test the fix. You open a pull request."];
+  expect(repeats("You find a bug. You fix it. You open a pull request.", method)).toBe(true);
+  expect(repeats("Subject: a small fix. Hi Asha, the button was silent. You test the fix.", method)).toBe(false);
 });
 
 describe("the sum of a lesson about a price", () => {

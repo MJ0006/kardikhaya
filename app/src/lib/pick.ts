@@ -1,9 +1,9 @@
 import type { Idea, Topic } from "./prompts/ideas";
 import type { Lesson } from "./prompts/lesson";
 import { decide, decideAll } from "./sarvam";
-import { search } from "./treg";
 
-export type Page = { title: string; url: string };
+// video: the id of a video on YouTube.
+export type Page = { title: string; url: string; video?: string };
 
 // The text model does not see it when an idea repeats an earlier lesson or what already brought nothing, or only names a task. Prism does.
 export async function pickIdeas(
@@ -63,49 +63,6 @@ export function threeBest<T>(ideas: T[], scores: number[]): T[] {
     .map(({ idea }) => idea);
 }
 
-// Up to three web pages that teach what this lesson teaches. Often there is none.
-export async function pagesFor(
-  userId: string | null,
-  idea: Idea,
-): Promise<Page[]> {
-  const searched = `${idea.trade} ${idea.search_phrase}`;
-  const found = await search(userId, searched);
-  if (found.length === 0) return [];
-  // Both questions together sort better than either of them alone.
-  const scores = await decideAll(
-    userId,
-    {
-      lesson: { trade: idea.trade, learn: idea.learn, title: idea.title },
-      person_searched_for: searched,
-      web_pages: numbered(found.map((page) => `${page.title} - ${page.url}`)),
-    },
-    found.flatMap((_, i) => [
-      {
-        question: `Would web page ${i + 1} help this person with exactly this lesson, in their own line of work?`,
-        criteria: [
-          "No. It is about another subject, another trade or another meaning of the word.",
-          "A little. It is the right line of work, but it teaches something else.",
-          "Yes. It teaches the method of this lesson.",
-        ],
-      },
-      {
-        question: `How well does web page ${i + 1} fit what the person wants to learn?`,
-        criteria: [
-          "Another subject, another trade, or only a tool or product.",
-          "The same subject, but something else about it.",
-          "It shows how to do this.",
-        ],
-      },
-    ]),
-  );
-  return found
-    .map((page, i) => ({ page, score: scores[2 * i] + scores[2 * i + 1] }))
-    .filter(({ score }) => score >= 2.4)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
-    .map(({ page }) => page);
-}
-
 // Our code can count again, but not see that hours were added to rupees, or that the price of a painting became the price of an hour.
 export async function misusesNumbers(
   userId: string | null,
@@ -130,6 +87,32 @@ export async function misusesNumbers(
   );
   // 9 examples with this fault scored 1.5 to 3.3 on both together, 16 without it 0.1 to 1.2.
   return scores[0] + scores[1] >= 1.4;
+}
+
+// "50 new customers will come", "it saves 1 hour each week": whoever sends such an example tells others something untrue.
+export async function inventsResults(
+  userId: string | null,
+  { about }: Topic,
+  example: string,
+): Promise<boolean> {
+  const scores = await decideAll(
+    userId,
+    { known_about_this_person: { experience: about.experience, for_whom: about.for_whom }, example },
+    [
+      {
+        question:
+          "Does the example state a success, a number of customers or a result of this person's work that is not in known_about_this_person?",
+        criteria: ["No.", "Perhaps.", "Yes."],
+      },
+      {
+        question:
+          "Would this person tell somebody something untrue about their work if they used the example as it stands?",
+        criteria: ["No.", "Perhaps.", "Yes."],
+      },
+    ],
+  );
+  // 3 examples with this fault scored 2.1 to 3.3 on both together, 23 without it 0.2 to 1.6.
+  return scores[0] + scores[1] >= 1.8;
 }
 
 // A customer's reply or a whole new app cannot be had in half an hour.

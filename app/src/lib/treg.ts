@@ -51,7 +51,8 @@ async function postTreg(
 
   const data: unknown = await res.json();
   if (typeof data !== "object" || data === null) return null;
-  const output = (data as Record<string, unknown>).output;
+  // The answer of a routed call stands in output, that of a single service does not.
+  const { output = data } = data as Record<string, unknown>;
   if (typeof output !== "object" || output === null) return null;
   return output as Record<string, unknown>;
 }
@@ -94,6 +95,7 @@ export async function search(
 export async function readPage(
   userId: string | null,
   url: string,
+  timeoutMs = READ_PAGE_TIMEOUT_MS,
 ): Promise<string | null> {
   try {
     const output = await postTreg(
@@ -102,7 +104,7 @@ export async function readPage(
       {
         url,
       },
-      READ_PAGE_TIMEOUT_MS,
+      timeoutMs,
     );
     const pages = output?.pages;
     if (!Array.isArray(pages)) return null;
@@ -118,6 +120,32 @@ export async function readPage(
       if (text) return text;
     }
     return null;
+  } catch (error) {
+    if (error instanceof LimitError) throw error;
+    return null;
+  }
+}
+
+// A piece of what is said in a video, and the second in which it begins.
+export type Line = { text: string; start: number };
+
+export async function readVideo(
+  userId: string | null,
+  video: string,
+  timeoutMs: number,
+): Promise<Line[] | null> {
+  try {
+    const output = await postTreg(
+      userId,
+      "https://treg.to/call/crawl4ai.youtube.video.captions",
+      { video, language: "en" },
+      timeoutMs,
+    );
+    const rows = output?.rows as { segments?: { text?: unknown; start_s?: unknown }[] }[] | undefined;
+    const lines = (rows?.[0]?.segments ?? []).flatMap(({ text, start_s }) =>
+      typeof text === "string" && typeof start_s === "number" ? [{ text, start: start_s }] : [],
+    );
+    return lines.length > 0 ? lines : null;
   } catch (error) {
     if (error instanceof LimitError) throw error;
     return null;

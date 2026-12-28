@@ -21,7 +21,7 @@ you learned, and nobody asks whether you did.
 ## How it works
 
 1. **Talk.** Tell the app what you know, where you struggle and what you want. Take as long as you like, and finish later if you want.
-2. **Learn.** Get new ideas picked for you every day. Choose one and get a short lesson with real links.
+2. **Learn.** Get new ideas picked for you every day. Choose one, and the app reads web pages and YouTube videos about it and turns them into a lesson in small steps, each with its link or video and a question.
 3. **Apply.** Do one task that uses it, or set your own.
 4. **Prove.** Send your work as text, voice, a link, a document or photos, and get feedback on it.
 5. **Get help.** Talk to a voice coach who knows today's task.
