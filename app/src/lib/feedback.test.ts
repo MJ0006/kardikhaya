@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { feedbackMessages, feedbackSchema, linksOf, nextStep, PHOTO_HEAD, plainPage, tidy, toFeedback, type Judged } from "./prompts/feedback";
+import { feedbackMessages, feedbackSchema, hasLabel, linksOf, nextStep, PHOTO_HEAD, plainPage, tidy, toFeedback, type Judged } from "./prompts/feedback";
 import type { Topic } from "./prompts/ideas";
 import type { Lesson } from "./prompts/lesson";
 
@@ -80,6 +80,18 @@ it("does not quote a bare address", () => {
   const seen = (work: string) => (feedbackSchema("English", as("yes"), work).properties as Record<string, { enum?: string[] }>).seen.enum;
   expect(seen("https://c.d/x\nI built these 3 apps for myself.")).toEqual(["I built these 3 apps for myself."]);
   expect(seen("https://c.d/x")).toEqual(["https://c.d/x"]);
+});
+
+it("leaves the method out next to a link that counts, because the praise took its steps for things that they had done", () => {
+  const withLink = (judged: Judged) => feedbackMessages("English", topic, lesson, null, "Web page https://c.d/x:\nMy app", judged)[1].content;
+  expect(withLink(as("yes"))).not.toContain("Count.");
+  expect(withLink(as("no"))).toContain("Count.");
+  expect(asks(as("yes"))).toContain("Count.");
+});
+
+it("finds a label of our own prompt in a text", () => {
+  expect(hasLabel("Now <work> shows your price.")).toBe(true);
+  expect(hasLabel("You wrote <div> and counted 6 < 9.")).toBe(false);
 });
 
 it("tells what a web page shows and never quotes it, because the website has words of its own", () => {

@@ -48,6 +48,8 @@ const partsOf = (sentence: string) => sentence.match(/.{1,200}(?=\s|$)|\S+/g) ??
 export const PHOTO_HEAD = "What a photo shows:";
 const hasPhoto = (work: string) => work.includes(PHOTO_HEAD);
 const HEADS = /^(Web page|Document) .*:$/gm;
+// The names that our prompt gives to the parts. One text said "now <work> shows you told the story".
+export const hasLabel = (text: string) => /<\/?(work|task|lesson|asked|told_before)>/.test(text);
 export const hasPage = (work: string) => work.search(HEADS) !== -1;
 // A web page has words of the website too. 11 of 15 texts about GitHub pages praised "You can’t perform that action at this time.", so a page is told and never quoted, like a photo.
 const pagesIn = (work: string) => work.match(/^Web page .*:$/gm)?.length ?? 0;
@@ -176,6 +178,8 @@ export function feedbackMessages(
     : "";
   // Whoever is off topic gets the way back to the task of the lesson.
   const offTopic = judged.applied === "off topic";
+  // Next to a link, 6 of 10 texts said that the person had attached "1 real workflow test", which stood only in the method. Without the method, work without a link got the same lesson again as the next one, 5 times in 28.
+  const method = pagesIn(work) > 0 && !isSentBack(judged) ? {} : { method: lesson.paragraphs[1] };
   const task = offTopic ? lesson.task : (ownTask ?? lesson.task);
   const reply = offTopic
     ? `
@@ -229,7 +233,7 @@ ${
     {
       role: "user",
       content: `<lesson>
-${JSON.stringify({ title: topic.title, learn: topic.learn, method: lesson.paragraphs[1] })}
+${JSON.stringify({ title: topic.title, learn: topic.learn, ...method })}
 </lesson>
 <task>
 ${task}

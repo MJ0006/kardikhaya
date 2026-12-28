@@ -6,6 +6,7 @@ import { condense } from "./notes";
 import {
   feedbackMessages,
   feedbackSchema,
+  hasLabel,
   hasPage,
   linksOf,
   PHOTO_HEAD,
@@ -342,7 +343,7 @@ export async function writeFeedback(
     const unchecked = { worked, fix: fixes[0], next_focus: next[0] };
     // Hindi in an English answer. A sentence that they wrote may have other letters.
     const own = [worked, compared, ...fixes, ...next].join(" ").replace(/“[^”]*”/g, "");
-    if (hasOtherLetters(languageName, own)) return { faults: 9, feedback: unchecked };
+    if (hasOtherLetters(languageName, own) || hasLabel(own)) return { faults: 9, feedback: unchecked };
     try {
       return await check(userId, topic, ownTask ?? lesson.task, evidence, asked, told, written);
     } catch (error) {
