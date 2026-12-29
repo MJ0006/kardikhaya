@@ -15,6 +15,7 @@ import { Progress } from "@/components/Progress";
 import { ScriptReader } from "@/components/ScriptReader";
 import { StartDay } from "@/components/StartDay";
 import { SubmitForm } from "@/components/SubmitForm";
+import { VoiceOver } from "@/components/VoiceOver";
 import { WriteLesson } from "@/components/WriteLesson";
 import { type Checkin, coachFacts, hasCoach, talkerOf } from "@/lib/coach";
 import { STAGES, dayStage, hasOldFacts, ideaList, isAccepted } from "@/lib/days";
@@ -353,6 +354,18 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
               <MakeLongVideo n={n} made={longMade} total={longTotal} />
             )}
           </div>
+          {(day.video || longChapters.length > 0) && (
+            <div className="flex flex-col gap-3 border-t border-border pt-5">
+              <VoiceOver
+                n={n}
+                script={Boolean(day.video)}
+                chapters={longChapters.map(({ index, title }) => ({
+                  index,
+                  title,
+                }))}
+              />
+            </div>
+          )}
         </section>
       )}
 

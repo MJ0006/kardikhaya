@@ -352,22 +352,26 @@ export async function speak(
   });
 }
 
+// Sarvam takes no more for a copied voice.
+export const MOST_CLONED = 1_000;
+
 export async function speakAs(
   userId: string | null,
   refAudio: NonNullable<SarvamAI.VoiceCloningRequest["ref_audio"]>,
   text: string,
   code: LanguageCode,
 ): Promise<Buffer> {
-  if (text.length > 1000) {
+  if (text.length > MOST_CLONED) {
     throw new Error("Text exceeds 1,000 characters");
   }
-  if (userId !== null) await spend(userId, "clone", text.length * 0.002);
-  const res = await getClient().voiceCloning.convert({
-    ref_audio: refAudio,
-    text,
-    language_code: code,
-    output_audio_codec: "mp3",
-  });
+  const res = await paidCall(userId, "clone", text.length * 0.002, () =>
+    getClient().voiceCloning.convert({
+      ref_audio: refAudio,
+      text,
+      language_code: code,
+      output_audio_codec: "mp3",
+    }),
+  );
   return Buffer.from(res.audio_b64, "base64");
 }
 
