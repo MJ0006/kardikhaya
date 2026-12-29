@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { cutTo, secondsOf, trimShots, xLength } from "./fit";
-import { sentences } from "./make-content";
+import { sentences, withoutContacts } from "./make-content";
 import { recordedParts } from "./prompts/content";
 
 test("X counts Indian letters as one and ₹ and emojis as two", () => {
@@ -52,4 +52,17 @@ test("What they recorded becomes a list without repeats", () => {
   expect(recordedParts("hands on the table")).toEqual(["hands on the table"]);
   expect(recordedParts(null)).toEqual([]);
   expect(recordedParts(" , .")).toEqual([]);
+});
+
+test("Addresses and phone numbers of customers go, their own numbers stay", () => {
+  expect(withoutContacts("I wrote to rahul.mehta@fresh-mart.co.in and rang +91 98450 12345, 9845012345 and 098450-12345.")).toBe(
+    "I wrote to an email address and rang a phone number, a phone number and a phone number.",
+  );
+  for (const text of ["6 hours, 100 rupees each, 600 +180 is 780", "1500 1500 1500 in 2023", "On 2026-12-28 at 18:43 I sold 3 bags", "₹45,000 for 12 paintings", "me @ home"]) {
+    expect(withoutContacts(text)).toBe(text);
+  }
+  const from = Date.now();
+  withoutContacts("a".repeat(100_000));
+  withoutContacts("9 ".repeat(50_000));
+  expect(Date.now() - from).toBeLessThan(500);
 });

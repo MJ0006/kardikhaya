@@ -1,8 +1,10 @@
+import { after } from "next/server";
 import { judgeWork, readWork, toldBefore, writeFeedback } from "@/lib/check-work";
 import { isAccepted } from "@/lib/days";
 import { isPhoto, MAX_DOCUMENTS, MAX_PHOTOS, type SentFile } from "@/lib/file-types";
 import { clean, HttpError, handle } from "@/lib/http";
 import { languages } from "@/lib/languages";
+import { nextDay } from "@/lib/next-day";
 import type { Feedback } from "@/lib/prompts/feedback";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { Lesson } from "@/lib/prompts/lesson";
@@ -190,7 +192,11 @@ export async function POST(
       .eq("feedback->>sent", sent);
     if (feedbackError) throw feedbackError;
     // Without the marks, the feedback is still feedback. The next ideas try it again.
-    if (isAccepted({ feedback })) await markDays(userId).catch(console.error);
+    if (isAccepted({ feedback })) {
+      await markDays(userId).catch(console.error);
+      // Ideas take about 6 seconds. While they read the feedback, the next day gets ready.
+      after(() => nextDay(userId).catch(console.error));
+    }
 
     return { applied: feedback.applied };
   });

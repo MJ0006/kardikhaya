@@ -225,23 +225,28 @@ export async function makeLesson(
   const { search_phrase, ...idea } = { ...topic, first_title: undefined, own: undefined };
   const { summary, known, goal, phrases } = profile;
   const person = { summary, known, goal, phrases };
-  const [{ score }, now] = await Promise.all([
+  const prepare = async () => {
+    const now = await inEnglish(userId, languageName, { idea, person, lastFeedback });
+    const what = { ...now.idea, search_phrase };
+    // Without sources the lesson is still a lesson, so a failed search never stops it.
+    const found = await research(userId, what).catch((error) => {
+      if (error instanceof LimitError) throw error;
+      console.error(error);
+      return { sources: [], steps: [] };
+    });
+    return { now, what, ...found };
+  };
+  // Side by side, because the search does not need to know it.
+  const [{ score }, { now, what, sources, steps }] = await Promise.all([
     decide(
       userId,
       { title: topic.title, learn: topic.learn, line_of_work: topic.trade },
       "Does this lesson deal with crypto, coins, airdrops, test nets, shares, funds or any other investment?",
       ["No.", "Partly.", "Yes."],
     ),
-    inEnglish(userId, languageName, { idea, person, lastFeedback }),
+    prepare(),
   ]);
   const aboutInvesting = score >= 1;
-  const what = { ...now.idea, search_phrase };
-  // Without sources the lesson is still a lesson, so a failed search never stops it.
-  const { sources, steps } = await research(userId, what).catch((error) => {
-    if (error instanceof LimitError) throw error;
-    console.error(error);
-    return { sources: [], steps: [] };
-  });
   // A topic from another part of life has nothing to do with their goal.
   const own = what.about.experience !== "";
   const { goal_link, parts } = await makeParts(

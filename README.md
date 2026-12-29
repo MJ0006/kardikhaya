@@ -39,8 +39,8 @@ The next topic builds on the feedback from the last one.
 | Bulbul | reads questions and lessons aloud | online |
 | Document AI | reads submitted documents, and the words in photos | online |
 | Token Factory | looks at submitted photos | online |
-| Content Studio | voice-over in your own voice, only with your consent | connected and tested |
-| Mayura | buttons and menus in 11 languages | connected and tested |
+| Content Studio | voice-over in your own voice, only with your consent | tried with real calls, not in the app yet |
+| Mayura | buttons and menus in 11 languages | tried with real calls, not in the app yet; the buttons are English |
 | Voice Agents | the coach: helps with today's task and asks what you learned | built, not switched on yet |
 
 All calls are in [app/src/lib/sarvam.ts](app/src/lib/sarvam.ts).

@@ -50,6 +50,14 @@ describe("what a call costs the person", () => {
     expect(giveBack.mock.calls[1]).toEqual(["user", "transcribe", 0.04]);
   });
 
+  it("keeps the price of a file that Sarvam cannot read, or rubbish would be free without end", async () => {
+    for (const statusCode of [400, 413, 415, 422]) {
+      dictate.mockRejectedValueOnce(new SarvamAIError({ statusCode }));
+      await expect(transcribe("user", new Blob([]), 4)).rejects.toThrow();
+    }
+    expect(giveBack).not.toHaveBeenCalled();
+  });
+
   it("keeps the price when nobody knows whether Sarvam answered", async () => {
     dictate.mockRejectedValueOnce(new SarvamAITimeoutError("no answer"));
     await expect(transcribe("user", new Blob([]), 4)).rejects.toThrow();

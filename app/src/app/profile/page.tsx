@@ -82,34 +82,38 @@ async function ProfileSession() {
   }
 
   const supabase = await createClient();
-  const { data: row, error: profileError } = await supabase
-    .from("profiles")
-    .select("language, topics, profile, map, built_from, skill_edit, goal_edit")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const [
+    { data: row, error: profileError },
+    { data: answerRows, error: answersError },
+    { data: dayRows, error: daysError },
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("language, topics, profile, map, built_from, skill_edit, goal_edit")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabase
+      .from("answers")
+      .select(ANSWER_COLUMNS)
+      .eq("user_id", userId)
+      .order("n", { ascending: true }),
+    supabase
+      .from("days")
+      .select("day_number, ideas, topic, feedback")
+      .eq("user_id", userId)
+      .order("day_number", { ascending: true }),
+  ]);
   if (profileError) throw profileError;
+  if (answersError) throw answersError;
+  if (daysError) throw daysError;
   if (!row) {
     redirect("/");
   }
-
-  const { data: answerRows, error: answersError } = await supabase
-    .from("answers")
-    .select(ANSWER_COLUMNS)
-    .eq("user_id", userId)
-    .order("n", { ascending: true });
-  if (answersError) throw answersError;
 
   const answers = (answerRows ?? []) as Answer[];
   if (!basicsDone(answers)) {
     redirect("/interview");
   }
-
-  const { data: dayRows, error: daysError } = await supabase
-    .from("days")
-    .select("day_number, ideas, topic, feedback")
-    .eq("user_id", userId)
-    .order("day_number", { ascending: true });
-  if (daysError) throw daysError;
 
   const days = (dayRows ?? []) as {
     day_number: number;

@@ -77,6 +77,8 @@ I learned what stands in <learned>, and then I did what stands in <work>, as I t
 
 const NAME_FIELDS = ["name_1", "name_2", "name_3", "name_4"] as const;
 
+export const NAMES_AT_ONCE = NAME_FIELDS.length;
+
 export type RawNames = Record<(typeof NAME_FIELDS)[number], string>;
 
 export const namesSchema = {

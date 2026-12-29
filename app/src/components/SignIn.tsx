@@ -3,8 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { clearDrafts } from "@/lib/draft";
-import { createClient } from "@/lib/supabase/browser";
 import en from "@/messages/en.json";
+
+// A quarter of all the code of the start page, and only needed after a tap.
+const loadClient = async () => (await import("@/lib/supabase/browser")).createClient();
 
 export function SignInButton() {
   const [busy, setBusy] = useState(false);
@@ -14,7 +16,7 @@ export function SignInButton() {
     setBusy(true);
     setFailed(false);
     try {
-      const supabase = createClient();
+      const supabase = await loadClient();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: location.origin + "/auth/callback" },
@@ -53,7 +55,7 @@ export function SignOutButton() {
   const router = useRouter();
 
   async function handleClick() {
-    const supabase = createClient();
+    const supabase = await loadClient();
     const { error } = await supabase.auth.signOut();
     if (!error) clearDrafts();
     router.refresh();

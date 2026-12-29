@@ -1,6 +1,5 @@
 import { fileTypes, isPhoto, MAX_DOCUMENTS, MAX_FILE_BYTES, MAX_PHOTOS, type SentFile } from "./file-types";
 import { post, PostError } from "./post";
-import { createClient } from "./supabase/browser";
 
 // Enough to read handwriting. A photo from a phone has up to 12 MB and carries the place where it was made; this one has neither.
 const WIDEST = 1600;
@@ -54,6 +53,8 @@ export async function sendFile(n: number, file: File, chosen: SentFile[]): Promi
     type,
     size: bytes.size,
   });
+  // Only whoever sends a file needs this code.
+  const { createClient } = await import("./supabase/browser");
   const { error } = await createClient().storage.from("work").uploadToSignedUrl(path, token, bytes);
   if (error) throw new PostError("failed");
   return { path, name: file.name.slice(0, 200) };

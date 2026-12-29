@@ -31,9 +31,17 @@ async function whenFree<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
+// The file or the text itself is wrong. When these came back too, anybody could send rubbish without end and take all 60 calls a minute.
+const THEIR_FAULT = [400, 413, 415, 422];
+
 // Sarvam bills what it answers, not what it refuses, for example when the app has no credit left.
 async function refund(error: unknown, userId: string | null, kind: string, rupees: number): Promise<void> {
-  if (userId !== null && error instanceof SarvamAIError && error.statusCode !== undefined) {
+  if (
+    userId !== null &&
+    error instanceof SarvamAIError &&
+    error.statusCode !== undefined &&
+    !THEIR_FAULT.includes(error.statusCode)
+  ) {
     await giveBack(userId, kind, rupees);
   }
 }

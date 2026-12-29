@@ -1,4 +1,4 @@
-import { LimitError, spend, spendMore } from "./spend";
+import { giveBack, LimitError, spend, spendMore } from "./spend";
 
 // A search costs about 0.0009 dollars.
 const WEB_RUPEES = 0.1;
@@ -41,7 +41,10 @@ async function postTreg(
   });
   if (userId !== null) {
     const dollars = Number(res.headers.get("x-treg-cost-micro")) / 1_000_000;
-    await spendMore(userId, "web", dollars * RUPEES_PER_DOLLAR - WEB_RUPEES);
+    // No credit left, busy or broken. A page that does not exist keeps its price, or anybody could ask for such pages without end.
+    const refused = res.status === 402 || res.status === 429 || res.status >= 500;
+    if (refused && !dollars) await giveBack(userId, "web", WEB_RUPEES);
+    else await spendMore(userId, "web", dollars * RUPEES_PER_DOLLAR - WEB_RUPEES);
   }
   if (!res.ok) {
     // 402 means that the account is empty. Without this line nobody noticed that lessons had no links any more.

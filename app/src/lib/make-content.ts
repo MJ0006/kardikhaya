@@ -3,6 +3,7 @@ import { cutTo, LIMITS, secondsOf, trimShots, type Shot } from "./fit";
 import { inEnglish } from "./in-english";
 import { hasOtherLetters, hasOwnLetters } from "./languages";
 import {
+  NAMES_AT_ONCE,
   namesMessages,
   namesSchema,
   postsMessages,
@@ -111,14 +112,62 @@ async function inLanguage<T>(languageName: string, ask: () => Promise<T>): Promi
   return JSON.parse(JSON.stringify(best).replaceAll("[somebody]", "somebody"));
 }
 
+// Bounded, because a long text without an @ would hold up the server.
+const EMAIL = /[\p{L}\d._%+-]{1,64}@[\p{L}\d-]{1,63}(?:\.[\p{L}\d-]{1,63}){1,5}/gu;
+const PHONE = /(?<!\d)(?:\+\d{1,3}(?:[\s-]?\d{2,5}){2,4}|0?[6-9]\d{4}[\s-]?\d{5}|0?[6-9]\d{2}[\s-]\d{3}[\s-]\d{4})(?!\d)/g;
+
+// A photo of an email shows the address of the customer. Our own code finds these, so no model can miss one.
+export const withoutContacts = (text: string) =>
+  text
+    .replace(EMAIL, "an email address")
+    // "600 +180 780" is a sum.
+    .replace(PHONE, (found) => (found.replace(/\D/g, "").length >= 10 ? "a phone number" : found));
+
+// "Ali" is not "Alisha". In Indian scripts a name grows an ending.
+const isOwnName = (name: string, firstName: string) =>
+  firstName !== "" &&
+  name
+    .split(/[\s.]+/)
+    .some((word) =>
+      /^[a-z]/i.test(word) ? word.toLowerCase() === firstName.toLowerCase() : word.startsWith(firstName),
+    );
+
+const MOST_ROUNDS = 4;
+
 // Posts are public, and a customer did not agree to stand in them. Told to leave names out, the model kept them.
 export async function withoutNames(userId: string | null, source: Source): Promise<Source> {
-  const { work, firstName } = source;
+  const { topic, lesson, task, languageName, firstName } = source;
+  // What they typed themselves. Our own lesson names nobody.
+  const texts = {
+    work: source.work,
+    task: task === lesson.task ? "" : task,
+    title: topic.own ? topic.title : "",
+  };
+  let left = Object.fromEntries(
+    Object.entries(texts).map(([name, text]) => [name, withoutContacts(text)]),
+  ) as typeof texts;
+  // One answer has room for four names, and somebody wrote to six buyers.
+  for (let round = 0; round < MOST_ROUNDS; round++) {
+    const names = await namesIn(userId, Object.values(left).filter(Boolean).join("\n\n"), firstName);
+    left = Object.fromEntries(
+      Object.entries(left).map(([key, text]) => [key, withNobody(text, names, languageName)]),
+    ) as typeof texts;
+    if (names.length < NAMES_AT_ONCE) break;
+  }
+  return {
+    ...source,
+    work: left.work,
+    task: left.task || task,
+    topic: left.title ? { ...topic, title: left.title } : topic,
+  };
+}
+
+async function namesIn(userId: string | null, work: string, firstName: string): Promise<string[]> {
   const raw = await askJson<RawNames>(userId, "names", namesSchema, namesMessages(work));
   const found = [...new Set(Object.values(raw).map((name) => name.trim()))].filter(
-    (name) => name.length > 1 && work.includes(name) && !(firstName && name.includes(firstName)),
+    (name) => name.length > 1 && work.includes(name) && !isOwnName(name, firstName),
   );
-  if (found.length === 0) return source;
+  if (found.length === 0) return [];
   // The model also finds "he", "madam" and "my mother". They had 0.59 at most, and names 0.97 at least.
   const answers = await judge(
     userId,
@@ -133,22 +182,23 @@ export async function withoutNames(userId: string | null, source: Source): Promi
       ]),
     ),
   );
-  const names = found.filter((_, i) => {
+  return found.filter((_, i) => {
     const answer = answers[`q${i}`];
     return answer?.type === "noul" && answer.noul >= 0.8;
   });
-  const without = names
+}
+
+const withNobody = (work: string, names: string[], languageName: string) =>
+  names
     .sort((a, b) => b.length - a.length)
     .reduce(
       (text, name) =>
         text.replace(
           new RegExp(`(?<![\\p{L}\\p{M}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z])`, "gu"),
-          nobodyNamed(source.languageName),
+          nobodyNamed(languageName),
         ),
       work,
     );
-  return { ...source, work: without };
-}
 
 // Their work says too little: "3, Rui" gives no post.
 export class TooLittle extends Error {}
