@@ -10,6 +10,7 @@ import { LessonView } from "@/components/LessonView";
 import { LongVideoView } from "@/components/LongVideoView";
 import { MakeContent } from "@/components/MakeContent";
 import { MakeLongVideo } from "@/components/MakeLongVideo";
+import { PhoneCoach } from "@/components/PhoneCoach";
 import { PostsView } from "@/components/PostsView";
 import { Progress } from "@/components/Progress";
 import { ScriptReader } from "@/components/ScriptReader";
@@ -23,6 +24,7 @@ import { fileLinks } from "@/lib/file-links";
 import type { SentFile } from "@/lib/file-types";
 import { languages } from "@/lib/languages";
 import { chaptersOf, descriptionOf } from "@/lib/long-video";
+import { hasPhoneCoach, phoneOf } from "@/lib/phone";
 import type { Page } from "@/lib/pick";
 import type { Posts, Video } from "@/lib/prompts/content";
 import type { Feedback } from "@/lib/prompts/feedback";
@@ -72,7 +74,9 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
         .order("day_number", { ascending: true }),
       supabase
         .from("profiles")
-        .select("language, removed:profile->removed, marks:map->marks")
+        .select(
+          "language, phone, call_daily, removed:profile->removed, marks:map->marks",
+        )
         .eq("user_id", userId)
         .maybeSingle(),
     ]);
@@ -210,6 +214,10 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
           learned={learned}
           canTalk={canTalk}
         />
+      )}
+
+      {!accepted && profile && hasPhoneCoach() && (
+        <PhoneCoach phone={phoneOf(profile)} canCall place="day" />
       )}
 
       <FeedbackBox

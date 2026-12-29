@@ -5,6 +5,7 @@ import { BuildProfile } from "@/components/BuildProfile";
 import { EditProfile } from "@/components/EditProfile";
 import { FactList } from "@/components/FactList";
 import { MapView } from "@/components/MapView";
+import { PhoneCoach } from "@/components/PhoneCoach";
 import { Progress } from "@/components/Progress";
 import { StartDay } from "@/components/StartDay";
 import { ideaList, isAccepted, type Applied } from "@/lib/days";
@@ -12,6 +13,7 @@ import { graphOf } from "@/lib/graph";
 import { basicsDone, next, type Answer } from "@/lib/interview";
 import { capitals, type LanguageCode } from "@/lib/languages";
 import { sourcesOf } from "@/lib/materials";
+import { hasPhoneCoach, phoneOf } from "@/lib/phone";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { BrandMap, Profile } from "@/lib/prompts/profile";
 import { roundNames } from "@/lib/rounds";
@@ -90,7 +92,9 @@ async function ProfileSession() {
   ] = await Promise.all([
     supabase
       .from("profiles")
-      .select("language, topics, profile, map, built_from, skill_edit, goal_edit")
+      .select(
+        "language, topics, profile, map, built_from, skill_edit, goal_edit, phone, call_daily",
+      )
       .eq("user_id", userId)
       .maybeSingle(),
     supabase
@@ -158,6 +162,8 @@ async function ProfileSession() {
     : [];
   const currentSkill = profile ? (skillEdit ?? profile.skill_focus) : "";
   const currentGoal = profile ? (goalEdit ?? profile.goal) : "";
+  const phoneCoachOn = hasPhoneCoach();
+  const phoneInfo = phoneOf(row);
   const person = profile?.first_name.trim() || en.graphPerson;
   const graphIdeas = hasNew ? [] : keptIdeas.slice(0, 6);
   const moreIdeas = !hasNew && keptIdeas.length > 6 ? 6 : undefined;
@@ -363,6 +369,13 @@ async function ProfileSession() {
         />
       )}
 
+      {(phoneCoachOn || phoneInfo.number !== null) && (
+        <PhoneCoach
+          phone={phoneInfo}
+          canCall={phoneCoachOn && openDay !== null}
+          place="profile"
+        />
+      )}
     </div>
   );
 }
