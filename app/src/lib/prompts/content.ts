@@ -54,7 +54,7 @@ export const postsSchema = {
 };
 
 // The lesson gives only its method. Its example has numbers that the model made up.
-function material({ topic, lesson, work, task, done, oneLine, firstName }: Source): string {
+export function material({ topic, lesson, work, task, done, oneLine, firstName }: Source): string {
   return `<who_i_am>
 ${firstName ? `My name: ${firstName}\n` : ""}${oneLine}
 My work: ${topic.about.name}, for ${topic.about.for_whom}

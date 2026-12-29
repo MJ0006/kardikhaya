@@ -7,7 +7,9 @@ import { Coach } from "@/components/Coach";
 import { FeedbackBox } from "@/components/FeedbackBox";
 import { FeedbackView } from "@/components/FeedbackView";
 import { LessonView } from "@/components/LessonView";
+import { LongVideoView } from "@/components/LongVideoView";
 import { MakeContent } from "@/components/MakeContent";
+import { MakeLongVideo } from "@/components/MakeLongVideo";
 import { PostsView } from "@/components/PostsView";
 import { Progress } from "@/components/Progress";
 import { ScriptReader } from "@/components/ScriptReader";
@@ -19,11 +21,13 @@ import { STAGES, dayStage, hasOldFacts, ideaList, isAccepted } from "@/lib/days"
 import { fileLinks } from "@/lib/file-links";
 import type { SentFile } from "@/lib/file-types";
 import { languages } from "@/lib/languages";
+import { chaptersOf, descriptionOf } from "@/lib/long-video";
 import type { Page } from "@/lib/pick";
 import type { Posts, Video } from "@/lib/prompts/content";
 import type { Feedback } from "@/lib/prompts/feedback";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { Lesson } from "@/lib/prompts/lesson";
+import { chapterPlan, type LongVideo } from "@/lib/prompts/long-video";
 import type { Marks } from "@/lib/prompts/profile";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import en from "@/messages/en.json";
@@ -61,7 +65,7 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
       supabase
         .from("days")
         .select(
-          "day_number, ideas, topic, resources, lesson, submission, link, files, own_task, feedback, posts, video, checkin",
+          "day_number, ideas, topic, resources, lesson, submission, link, files, own_task, feedback, posts, video, long_video, checkin",
         )
         .eq("user_id", userId)
         .order("day_number", { ascending: true }),
@@ -87,6 +91,7 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
     feedback: Feedback | null;
     posts: Posts | null;
     video: Video | null;
+    long_video: LongVideo | null;
     checkin: Checkin | null;
   }[];
   const day = days.find((d) => d.day_number === n);
@@ -172,6 +177,14 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
   const coachLanguage =
     languages.find((entry) => entry.code === languageCode)?.english ??
     "English";
+  const longChapters =
+    accepted && day.long_video ? chaptersOf(day.long_video) : [];
+  const longDescription =
+    accepted && day.long_video
+      ? descriptionOf(day.long_video, lesson, links)
+      : "";
+  const longMade = day.long_video?.made ?? 0;
+  const longTotal = chapterPlan(lesson).length + 1;
 
   return (
     <div className="flex flex-col gap-4">
@@ -325,6 +338,19 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
               <ScriptReader n={n} video={day.video} title={en.videoTitle} />
             ) : (
               <MakeContent n={n} kind="video" />
+            )}
+          </div>
+          <div className="flex flex-col gap-4 border-t border-border pt-5">
+            {longChapters.length > 0 && (
+              <LongVideoView
+                chapters={longChapters}
+                frame={day.long_video?.frame}
+                description={longDescription}
+                day={dayLabel}
+              />
+            )}
+            {longMade < longTotal && (
+              <MakeLongVideo n={n} made={longMade} total={longTotal} />
             )}
           </div>
         </section>

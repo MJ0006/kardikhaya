@@ -3,13 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import en from "@/messages/en.json";
 
-const WIDTH = 1080;
-const HEIGHT = 1350;
+const CARD_SIZE = {
+  width: 1080,
+  height: 1350,
+  maxTextHeight: 900,
+  startFont: 110,
+};
+const WIDE_SIZE = {
+  width: 1280,
+  height: 720,
+  maxTextHeight: 460,
+  startFont: 170,
+};
 const PADDING = 96;
-const MAX_TEXT_WIDTH = WIDTH - PADDING * 2;
-const MAX_TEXT_HEIGHT = 900;
 const LINE_HEIGHT = 1.35;
-const START_FONT = 110;
 const MIN_FONT = 40;
 const FONT_STEP = 4;
 const META_FONT = 44;
@@ -81,12 +88,18 @@ function drawCard(
   canvas: HTMLCanvasElement,
   text: string,
   day: string,
+  wide: boolean,
 ): boolean {
   const ctx = canvas.getContext("2d");
   if (!ctx) return false;
 
+  const { width, height, maxTextHeight, startFont } = wide
+    ? WIDE_SIZE
+    : CARD_SIZE;
+  const maxTextWidth = width - PADDING * 2;
+
   ctx.fillStyle = BG_COLOUR;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillRect(0, 0, width, height);
 
   ctx.fillStyle = TEXT_COLOUR;
   ctx.textAlign = "left";
@@ -96,16 +109,16 @@ function drawCard(
   ctx.fillText(day, PADDING, PADDING);
 
   ctx.textBaseline = "bottom";
-  ctx.fillText(en.appName, PADDING, HEIGHT - PADDING);
+  ctx.fillText(en.appName, PADDING, height - PADDING);
 
   const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-  let size = START_FONT;
+  let size = startFont;
   let lines: string[] = [];
 
   for (;;) {
     ctx.font = `bold ${size}px ${FONT_FAMILY}`;
-    const wrapped = wrapLines(ctx, text, MAX_TEXT_WIDTH, segmenter);
-    const fitsHeight = wrapped.lines.length * size * LINE_HEIGHT <= MAX_TEXT_HEIGHT;
+    const wrapped = wrapLines(ctx, text, maxTextWidth, segmenter);
+    const fitsHeight = wrapped.lines.length * size * LINE_HEIGHT <= maxTextHeight;
     lines = wrapped.lines;
     if ((!wrapped.overflowed && fitsHeight) || size === MIN_FONT) {
       break;
@@ -114,7 +127,7 @@ function drawCard(
   }
 
   const lineHeight = size * LINE_HEIGHT;
-  const startY = HEIGHT / 2 - ((lines.length - 1) * lineHeight) / 2;
+  const startY = height / 2 - ((lines.length - 1) * lineHeight) / 2;
   ctx.font = `bold ${size}px ${FONT_FAMILY}`;
   ctx.textBaseline = "middle";
   lines.forEach((line, index) => {
@@ -124,18 +137,27 @@ function drawCard(
   return true;
 }
 
-export function ImageCard({ text, day }: { text: string; day: string }) {
+export function ImageCard({
+  text,
+  day,
+  wide = false,
+}: {
+  text: string;
+  day: string;
+  wide?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
+  const { width, height } = wide ? WIDE_SIZE : CARD_SIZE;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ok = drawCard(canvas, text, day);
+    const ok = drawCard(canvas, text, day, wide);
     if (!ok) {
       queueMicrotask(() => setFailed(true));
     }
-  }, [text, day]);
+  }, [text, day, wide]);
 
   function handleDownload() {
     setFailed(false);
@@ -144,7 +166,8 @@ export function ImageCard({ text, day }: { text: string; day: string }) {
       setFailed(true);
       return;
     }
-    const filename = `${day.trim().toLowerCase().replace(/\s+/g, "-")}.png`;
+    const base = day.trim().toLowerCase().replace(/\s+/g, "-");
+    const filename = wide ? `${base}-video.png` : `${base}.png`;
     canvas.toBlob((blob) => {
       if (!blob) {
         setFailed(true);
@@ -163,8 +186,8 @@ export function ImageCard({ text, day }: { text: string; day: string }) {
     <div className="flex flex-col items-start gap-3">
       <canvas
         ref={canvasRef}
-        width={WIDTH}
-        height={HEIGHT}
+        width={width}
+        height={height}
         role="img"
         aria-label={text}
         className="h-auto w-full max-w-90 rounded-xl border border-border"

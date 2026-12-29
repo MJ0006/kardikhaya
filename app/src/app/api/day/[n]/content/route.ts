@@ -1,9 +1,11 @@
 import { isAccepted } from "@/lib/days";
 import { HttpError, handle } from "@/lib/http";
 import { languages } from "@/lib/languages";
+import { nextPiece, piecesOf } from "@/lib/make-long-video";
 import { makePosts, makeVideo, TooLittle, Unfinished } from "@/lib/make-content";
 import type { Posts, Source, Video } from "@/lib/prompts/content";
 import type { Feedback } from "@/lib/prompts/feedback";
+import type { LongVideo } from "@/lib/prompts/long-video";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { Lesson } from "@/lib/prompts/lesson";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -30,7 +32,7 @@ export async function POST(
     const record = body as Record<string, unknown>;
     const keys = Object.keys(record);
     const kind = record.kind;
-    if (keys.length !== 1 || (kind !== "posts" && kind !== "video")) {
+    if (keys.length !== 1 || (kind !== "posts" && kind !== "video" && kind !== "long_video")) {
       throw new HttpError(400);
     }
 
@@ -44,7 +46,7 @@ export async function POST(
           .maybeSingle(),
         supabase
           .from("days")
-          .select("topic, lesson, feedback, evidence, submission, own_task, recorded, posts, video")
+          .select("topic, lesson, feedback, evidence, submission, own_task, recorded, posts, video, long_video")
           .eq("user_id", userId)
           .eq("day_number", n)
           .maybeSingle(),
@@ -54,7 +56,7 @@ export async function POST(
     if (!profile || !day?.lesson || !isAccepted(day)) {
       throw new HttpError(409);
     }
-    if (day[kind] != null) {
+    if (kind !== "long_video" && day[kind] != null) {
       return { done: true };
     }
     const work = (day.evidence ?? day.submission) as string | null;
@@ -83,12 +85,20 @@ export async function POST(
       recorded: (day.recorded as string | null) ?? null,
     };
 
-    let made: Posts | Video;
+    const before = day.long_video as LongVideo | null;
+    const total = piecesOf(source);
+    if (kind === "long_video" && before && before.made >= total) {
+      return { made: before.made, total, done: true };
+    }
+
+    let made: Posts | Video | LongVideo;
     try {
       made =
         kind === "posts"
           ? await makePosts(userId, source)
-          : await makeVideo(userId, source);
+          : kind === "video"
+            ? await makeVideo(userId, source)
+            : await nextPiece(userId, source, feedback, before);
     } catch (error) {
       if (error instanceof TooLittle) {
         return { too_little: true };
@@ -99,15 +109,21 @@ export async function POST(
       throw error;
     }
 
-    const admin = createAdminClient();
-    const { error: saveError } = await admin
+    const save = createAdminClient()
       .from("days")
       .update({ [kind]: made })
       .eq("user_id", userId)
-      .eq("day_number", n)
-      .is(kind, null);
+      .eq("day_number", n);
+    // Another device may have written the same piece in the meantime. The first one stays.
+    const { error: saveError } = await (kind === "long_video" && before
+      ? save.eq("long_video->>made", before.made)
+      : save.is(kind, null));
     if (saveError) throw saveError;
 
+    // A long video is written piece by piece, so that nothing is lost when the page is closed.
+    if ("made" in made) {
+      return { made: made.made, total, done: made.made >= total };
+    }
     return { done: true };
   });
 }

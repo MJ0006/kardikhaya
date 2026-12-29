@@ -49,7 +49,7 @@ const tells = ({ kept }: Checked) => kept.some(({ happened }) => happened);
 const SURE = 0.55;
 
 // Takes out every sentence that tells something the work does not tell. Asked for whole texts, the judge found 4 of 17 made-up ones, and it reads English better than other languages.
-async function onlyTrue<T extends string>(
+export async function onlyTrue<T extends string>(
   userId: string | null,
   { topic, work, task, done, oneLine, firstName }: Source,
   texts: Record<T, string>,
@@ -101,7 +101,7 @@ async function onlyTrue<T extends string>(
 }
 
 // Asked for one language, the model sometimes answers in another one, or leaves the word for a name as it is.
-async function inLanguage<T>(languageName: string, ask: () => Promise<T>): Promise<T> {
+export async function inLanguage<T>(languageName: string, ask: () => Promise<T>): Promise<T> {
   const raw = await ask();
   const text = JSON.stringify(raw);
   const isMixed =
@@ -212,7 +212,7 @@ async function readySource(userId: string | null, given: Source): Promise<Source
   return source;
 }
 
-const TRIES = 2;
+export const TRIES = 2;
 
 export async function makePosts(userId: string | null, given: Source): Promise<Posts> {
   const source = await readySource(userId, given);
@@ -269,6 +269,18 @@ async function pictures(userId: string | null, parts: string[], said: string[]):
   });
 }
 
+// Sentences with the same picture are one shot.
+export async function shotsOf(userId: string | null, recorded: string | null, said: string[]): Promise<Shot[]> {
+  const shown = await pictures(userId, recordedParts(recorded), said);
+  const shots: Omit<Shot, "seconds">[] = [];
+  said.forEach((say, i) => {
+    const last = shots.at(-1);
+    if (last && last.show === shown[i]) last.say += ` ${say}`;
+    else shots.push({ show: shown[i], say });
+  });
+  return shots.map((shot) => ({ ...shot, seconds: secondsOf(shot.say) }));
+}
+
 export async function makeVideo(userId: string | null, given: Source): Promise<Video> {
   const source = await readySource(userId, given);
   for (let i = 0; i < TRIES; i++) {
@@ -277,21 +289,12 @@ export async function makeVideo(userId: string | null, given: Source): Promise<V
     );
     const { say_1, say_2, say_3 } = await onlyTrue(userId, source, raw);
     if (!tells(say_2)) continue;
-    const story = say_2.kept.map(({ text }) => text);
-    const shown = await pictures(userId, recordedParts(source.recorded), story);
-    const shots: Omit<Shot, "seconds">[] = [];
-    // Sentences with the same picture are one shot.
-    story.forEach((say, i) => {
-      const last = shots.at(-1);
-      if (last && last.show === shown[i]) last.say += ` ${say}`;
-      else shots.push({ show: shown[i], say });
-    });
-    const all = [{ show: null, say: join(say_1.kept) }, ...shots, { show: null, say: join(say_3.kept) }];
-    return {
-      shots: trimShots(
-        all.filter(({ say }) => say !== "").map((shot) => ({ ...shot, seconds: secondsOf(shot.say) })),
-      ),
+    const story = await shotsOf(userId, source.recorded, say_2.kept.map(({ text }) => text));
+    const talk = (one: Checked): Shot[] => {
+      const say = join(one.kept);
+      return say === "" ? [] : [{ show: null, say, seconds: secondsOf(say) }];
     };
+    return { shots: trimShots([...talk(say_1), ...story, ...talk(say_3)]) };
   }
   throw new TooLittle();
 }
