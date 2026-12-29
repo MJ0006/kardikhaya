@@ -11,6 +11,7 @@ import {
   type MouseEvent,
 } from "react";
 import { ActionButton } from "@/components/ActionButton";
+import { Materials } from "@/components/Materials";
 import { Progress } from "@/components/Progress";
 import { VoiceInput } from "@/components/VoiceInput";
 import { useDraft } from "@/lib/draft";
@@ -30,12 +31,15 @@ type InterviewReply =
 export function Interview({
   userId,
   initialQuestion,
+  materials,
 }: {
   userId: string;
   initialQuestion: InterviewStep;
+  materials: string[];
 }) {
   const router = useRouter();
   const [question, setQuestion] = useState<InterviewStep>(initialQuestion);
+  const [names, setNames] = useState<string[]>(materials);
   const [alreadyAnswered, setAlreadyAnswered] = useState(false);
   const [earlier, setEarlier] = useState<string>();
   const [heard, setHeard] = useState<string | null>(null);
@@ -207,21 +211,24 @@ export function Interview({
 
   if (question === null) {
     return (
-      <section className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-5">
-        <h1
-          ref={headingRef}
-          tabIndex={-1}
-          className="text-2xl font-bold tracking-tight text-foreground outline-none sm:text-3xl"
-        >
-          {en.interviewDone}
-        </h1>
-        <Link
-          href="/profile"
-          className="inline-flex min-h-11 items-center justify-center self-start rounded-xl bg-accent px-5 py-2.5 text-base font-semibold text-accent-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {en.seeProfile}
-        </Link>
-      </section>
+      <div className="flex flex-col gap-4">
+        <section className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-5">
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="text-2xl font-bold tracking-tight text-foreground outline-none sm:text-3xl"
+          >
+            {en.interviewDone}
+          </h1>
+          <Link
+            href="/profile"
+            className="inline-flex min-h-11 items-center justify-center self-start rounded-xl bg-accent px-5 py-2.5 text-base font-semibold text-accent-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {en.seeProfile}
+          </Link>
+        </section>
+        <Materials names={names} onNames={setNames} />
+      </div>
     );
   }
 
@@ -394,6 +401,10 @@ export function Interview({
           </Link>
         )}
       </section>
+
+      {question.round !== "basics" && (
+        <Materials names={names} onNames={setNames} />
+      )}
     </div>
   );
 }

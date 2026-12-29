@@ -16,6 +16,10 @@ export type Answer = {
   follows?: number | null;
 };
 
+// Links and files of their own stand next to the answers, from this number on. No question gets such a number.
+export const FIRST_MATERIAL = 1001;
+export const isMaterial = ({ n }: Pick<Answer, "n">) => n >= FIRST_MATERIAL;
+
 export type NextQuestion = {
   round: Round;
   topic: string | null;
@@ -228,10 +232,15 @@ function needsFollowUp(last: Answer, answers: Answer[]): boolean {
   return index !== (round === "basics" ? 3 : 1);
 }
 
+// The number of the next question.
+export const nextNumber = (answers: Pick<Answer, "n">[]): number =>
+  Math.max(0, ...answers.filter((a) => !isMaterial(a)).map((a) => a.n)) + 1;
+
 export function next(
-  all: Answer[],
+  rows: Answer[],
   topics: string[],
 ): Answer | NextQuestion | null {
+  const all = rows.filter((a) => !isMaterial(a));
   const unanswered = all.find((a) => a.answer === null && !a.skipped);
   if (unanswered) return unanswered;
 
@@ -319,7 +328,7 @@ export function openQuestion(
   if (step.follows || step.round === "depth" || step.round === "weak") return "write";
   if (topics === null && step.round !== "basics") return "write";
   return {
-    n: answers.reduce((max, a) => Math.max(max, a.n), 0) + 1,
+    n: nextNumber(answers),
     round: step.round,
     topic: null,
     level: null,

@@ -5,6 +5,7 @@ import {
   basicsDone,
   fixedQuestions,
   next,
+  nextNumber,
   openQuestion,
   type Answer,
   type Round,
@@ -316,5 +317,30 @@ describe("basicsDone", () => {
     expect(basicsDone([...three, row(4, "basics", { follows: 3 })])).toBe(false);
     expect(basicsDone([...three, row(4, "basics", { answer: null })])).toBe(false);
     expect(basicsDone(fourBasics())).toBe(true);
+  });
+});
+
+describe("links and files of their own", () => {
+  const material = row(1001, "basics", { follows: 1, topic: "https://shop.example/", answer: "I sell." });
+  const topics = ["prices"];
+
+  it("changes neither the next question nor its number", () => {
+    const steps = [
+      fourBasics(),
+      [...fourBasics(), row(5, "depth", { topic: "prices", level: 1, depth: 0 })],
+      [...fourBasics(), row(5, "depth", { topic: "prices", level: 1, depth: 0 }), row(6, "open")],
+      // A short answer gets a follow-up question.
+      [...fourBasics(), row(5, "depth", { topic: "prices", level: 1, depth: 0 }), row(6, "open", { answer: "I sew." })],
+    ];
+    for (const answers of steps) {
+      expect(next([...answers, material], topics)).toEqual(next(answers, topics));
+      expect(openQuestion([...answers, material], topics, "en-IN")).toEqual(openQuestion(answers, topics, "en-IN"));
+      expect(nextNumber([...answers, material])).toBe(answers.length + 1);
+    }
+    expect(nextNumber([])).toBe(1);
+  });
+
+  it("is no answer of the first round", () => {
+    expect(basicsDone([...fourBasics().slice(0, 3), material])).toBe(false);
   });
 });

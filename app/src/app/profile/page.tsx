@@ -11,6 +11,7 @@ import { ideaList, isAccepted, type Applied } from "@/lib/days";
 import { graphOf } from "@/lib/graph";
 import { basicsDone, next, type Answer } from "@/lib/interview";
 import { capitals, type LanguageCode } from "@/lib/languages";
+import { sourcesOf } from "@/lib/materials";
 import type { Topic } from "@/lib/prompts/ideas";
 import type { BrandMap, Profile } from "@/lib/prompts/profile";
 import { roundNames } from "@/lib/rounds";
@@ -332,6 +333,13 @@ async function ProfileSession() {
             quoted
           />
 
+          <Link
+            href="/interview#work"
+            className="inline-flex min-h-11 items-center justify-center self-start rounded-xl border border-border bg-background px-5 py-2.5 text-base font-semibold text-foreground transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {en.materialAdd}
+          </Link>
+
           {profile.facts && profile.facts.length > 0 && (
             <details className="rounded-xl border border-border bg-background">
               <summary className="min-h-11 cursor-pointer px-4 py-2.5 text-sm font-semibold leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
@@ -339,6 +347,7 @@ async function ProfileSession() {
               </summary>
               <FactList
                 facts={profile.facts}
+                sources={sourcesOf(profile, answers)}
                 canChange={!hasNew && Boolean(profile.made)}
               />
             </details>

@@ -32,8 +32,7 @@ async function smaller(photo: File): Promise<Blob> {
 // The files that are kept as a draft, until the work is handed in.
 export const chosenFiles = (draft: string): SentFile[] => (draft ? JSON.parse(draft) : []);
 
-// Puts one more file into the storage. Its own errors: file_kind, file_many, file_size, file_photo.
-export async function sendFile(n: number, file: File, chosen: SentFile[]): Promise<SentFile> {
+function typeOf(file: File): string {
   // By the name, because Windows without Word does not know what a .docx is.
   const type = file.type.startsWith("image/")
     ? fileTypes.jpg
@@ -43,19 +42,31 @@ export async function sendFile(n: number, file: File, chosen: SentFile[]): Promi
         ? fileTypes.docx
         : null;
   if (type === null) throw new PostError("file_kind");
-  const photos = chosen.filter(({ path }) => isPhoto(path)).length;
-  const full =
-    type === fileTypes.jpg ? photos >= MAX_PHOTOS : chosen.length - photos >= MAX_DOCUMENTS;
-  if (full) throw new PostError("file_many");
+  return type;
+}
+
+// Asks this address for a one-time link and puts the file into the storage.
+async function upload(url: string, file: File): Promise<SentFile> {
+  const type = typeOf(file);
   const bytes = type === fileTypes.jpg ? await smaller(file) : new Blob([file], { type });
   if (bytes.size === 0 || bytes.size > MAX_FILE_BYTES) throw new PostError("file_size");
-  const { path, token } = await post<{ path: string; token: string }>(`/api/day/${n}/upload`, {
-    type,
-    size: bytes.size,
-  });
+  const { path, token } = await post<{ path: string; token: string }>(url, { type, size: bytes.size });
   // Only whoever sends a file needs this code.
   const { createClient } = await import("./supabase/browser");
   const { error } = await createClient().storage.from("work").uploadToSignedUrl(path, token, bytes);
   if (error) throw new PostError("failed");
   return { path, name: file.name.slice(0, 200) };
 }
+
+// One more file for the work of a day. Its own errors: file_kind, file_many, file_size, file_photo.
+export async function sendFile(n: number, file: File, chosen: SentFile[]): Promise<SentFile> {
+  const type = typeOf(file);
+  const photos = chosen.filter(({ path }) => isPhoto(path)).length;
+  const full =
+    type === fileTypes.jpg ? photos >= MAX_PHOTOS : chosen.length - photos >= MAX_DOCUMENTS;
+  if (full) throw new PostError("file_many");
+  return upload(`/api/day/${n}/upload`, file);
+}
+
+// A file of their own for the interview. Its own errors: file_kind, file_size, file_photo, and wrong_state when there is no place left.
+export const sendMaterial = (file: File): Promise<SentFile> => upload("/api/materials/upload", file);

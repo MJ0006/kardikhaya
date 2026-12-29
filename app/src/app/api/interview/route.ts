@@ -1,5 +1,5 @@
 import { clean, HttpError, handle } from "@/lib/http";
-import { next, openQuestion, type Answer } from "@/lib/interview";
+import { next, nextNumber, openQuestion, type Answer } from "@/lib/interview";
 import { languages } from "@/lib/languages";
 import { LONG_ANSWER, condense } from "@/lib/notes";
 import {
@@ -272,7 +272,7 @@ export async function POST(request: Request) {
       if (!step || "question" in step) {
         break;
       }
-      const nextN = rows.reduce((max, row) => Math.max(max, row.n), 0) + 1;
+      const nextN = nextNumber(rows);
 
       if (step.follows) {
         const followed = rows.find((row) => row.n === step.follows);

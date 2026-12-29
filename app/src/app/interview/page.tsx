@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Interview } from "@/components/Interview";
 import { openQuestion, type Answer } from "@/lib/interview";
 import type { LanguageCode } from "@/lib/languages";
+import { materialNames } from "@/lib/materials";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import en from "@/messages/en.json";
 
@@ -49,6 +50,7 @@ async function InterviewSession() {
       key={`${userId}:${language}:${initialKey}`}
       userId={userId}
       initialQuestion={initialQuestion}
+      materials={materialNames((answers ?? []) as Answer[])}
     />
   );
 }

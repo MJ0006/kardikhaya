@@ -6,7 +6,15 @@ import { ActionButton } from "@/components/ActionButton";
 import en from "@/messages/en.json";
 
 // Marked first and taken out together: each time, the map is drawn again.
-export function FactList({ facts, canChange }: { facts: string[]; canChange: boolean }) {
+export function FactList({
+  facts,
+  sources,
+  canChange,
+}: {
+  facts: string[];
+  sources: Record<string, string>;
+  canChange: boolean;
+}) {
   const router = useRouter();
   const [marked, setMarked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -25,16 +33,24 @@ export function FactList({ facts, canChange }: { facts: string[]; canChange: boo
         {facts.map((fact) => {
           const isWrong = wrong.includes(fact);
           const label = isWrong ? en.factKeep : en.factWrong;
+          const source = Object.hasOwn(sources, fact) ? sources[fact] : undefined;
           return (
             <li
               key={fact}
               className="flex items-center justify-between gap-3 border-t border-border py-2 first:border-t-0"
             >
-              <span
-                className={`min-w-0 wrap-break-word text-base leading-relaxed first-letter:uppercase ${isWrong ? "text-muted line-through" : "text-foreground"}`}
-              >
-                {fact}
-              </span>
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span
+                  className={`wrap-break-word text-base leading-relaxed first-letter:uppercase ${isWrong ? "text-muted line-through" : "text-foreground"}`}
+                >
+                  {fact}
+                </span>
+                {source && (
+                  <span className="text-sm text-muted wrap-anywhere">
+                    {en.factFrom.replace("{source}", () => source)}
+                  </span>
+                )}
+              </div>
               {canChange && (
                 <button
                   type="button"
