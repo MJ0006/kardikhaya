@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { HearLesson } from "@/components/HearLesson";
 import type { Video } from "@/lib/prompts/content";
 import en from "@/messages/en.json";
 
@@ -20,10 +21,13 @@ function stopTracks(stream: MediaStream | null) {
 }
 
 export function ScriptReader({
+  n,
   video,
   title,
   heading = "h3",
 }: {
+  // The day of the script. The finished example has none, and no voice for its script.
+  n?: number;
   video: Video;
   title: string;
   heading?: "h2" | "h3";
@@ -192,6 +196,9 @@ export function ScriptReader({
           {en.videoTime.replace("{n}", String(totalSeconds))}
         </p>
       </div>
+
+      {/* Or the AI voice would be in their recording. */}
+      {n !== undefined && <HearLesson n={n} script disabled={phase !== "idle"} />}
 
       <ol className="flex flex-col gap-3">
         {video.shots.map((shot, index) => (

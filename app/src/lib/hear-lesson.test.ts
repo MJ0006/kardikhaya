@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { lessonParts } from "./hear-lesson";
+import { lessonParts, scriptParts } from "./hear-lesson";
 
 const long = "This sentence has exactly fifty letters and signs. ".repeat(9).trim();
 
@@ -8,6 +8,17 @@ it("cuts a lesson only where a sentence ends, and loses nothing", () => {
   const parts = lessonParts(lesson, "en-IN");
   expect(parts.every((part) => part.length <= 480 && /[.!?]$/.test(part))).toBe(true);
   expect(parts.join(" ").replace(/\s+/g, " ")).toBe(`${long} Short one. Do it now. One. Two. You have it.`);
+});
+
+it("reads a script without its seconds and pictures", () => {
+  const shots = [
+    { seconds: 3, show: null, say: "I learned to set a price." },
+    { seconds: 5, show: "my hands", say: long },
+    { seconds: 2, show: null, say: "Try it with 1 thing." },
+  ];
+  const parts = scriptParts({ shots }, "en-IN");
+  expect(parts.every((part) => part.length <= 480)).toBe(true);
+  expect(parts.join(" ").replace(/\s+/g, " ")).toBe(`I learned to set a price. ${long} Try it with 1 thing.`);
 });
 
 it("knows the full stop of Hindi", () => {

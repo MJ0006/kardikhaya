@@ -353,6 +353,7 @@ async function ProfileSession() {
           goal={currentGoal}
         />
       )}
+
     </div>
   );
 }

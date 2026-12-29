@@ -1,3 +1,4 @@
+import type { Shot } from "./fit";
 import type { LanguageCode } from "./languages";
 import { tidy } from "./prompts/feedback";
 import type { Lesson } from "./prompts/lesson";
@@ -10,18 +11,10 @@ const ONE: Partial<Record<LanguageCode, string>> = { "te-IN": "ఒక", "ta-IN":
 // "1 or 2" and "1 to 3" stay numbers.
 const ONE_THING = /(?<![\d.,:/-])(?<![+=x-] )1(?= (?!లేదా|నుండి|నుంచి|మరియు|அல்லது|முதல்|மற்றும்|അല്ലെങ്കിൽ|മുതൽ|x )\p{L})/gu;
 
-// The lesson as it is read aloud, cut only where a sentence ends.
-export function lessonParts(
-  {
-    paragraphs,
-    task,
-    steps,
-    done_when,
-  }: Pick<Lesson, "paragraphs" | "task" | "steps" | "done_when">,
-  code: LanguageCode,
-): string[] {
+// Texts as they are read aloud, cut only where a sentence ends.
+function cutParts(texts: string[], code: LanguageCode): string[] {
   const parts: string[] = [];
-  for (const text of [...paragraphs, task, ...steps, done_when]) {
+  for (const text of texts) {
     // The voice makes a pause at a new line.
     let space = "\n";
     for (const sentence of tidy(text.replace(ONE_THING, ONE[code] ?? "1")).split(/(?<=[.!?।॥])\s+/)) {
@@ -33,3 +26,18 @@ export function lessonParts(
   }
   return parts;
 }
+
+export function lessonParts(
+  {
+    paragraphs,
+    task,
+    steps,
+    done_when,
+  }: Pick<Lesson, "paragraphs" | "task" | "steps" | "done_when">,
+  code: LanguageCode,
+): string[] {
+  return cutParts([...paragraphs, task, ...steps, done_when], code);
+}
+
+export const scriptParts = ({ shots }: { shots: Shot[] }, code: LanguageCode): string[] =>
+  cutParts(shots.map(({ say }) => say), code);

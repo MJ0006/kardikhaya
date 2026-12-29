@@ -6,14 +6,19 @@ import en from "@/messages/en.json";
 
 type State = "off" | "loading" | "playing" | "paused";
 
-// Reads a lesson aloud, part by part. The next part loads while one is heard.
+// Reads a lesson or a video script aloud, part by part. The next part loads while one is heard.
 export function HearLesson({
   n,
   files,
+  script = false,
+  disabled = false,
 }: {
   // The day whose lesson is read. The finished example has fixed files instead.
   n?: number;
   files?: string[];
+  // The script of that day instead of its lesson.
+  script?: boolean;
+  disabled?: boolean;
 }) {
   const [state, setState] = useState<State>("off");
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +34,7 @@ export function HearLesson({
     if (files) return Promise.resolve(files[part]);
     const known = loadedRef.current.get(part);
     if (known) return known;
-    const loading = post<{ audio: string; parts: number }>("/api/speak", { day: n, part }).then(
+    const loading = post<{ audio: string; parts: number }>("/api/speak", { day: n, part, script }).then(
       (reply) => {
         partsRef.current = reply.parts;
         return `data:audio/mpeg;base64,${reply.audio}`;
@@ -75,6 +80,8 @@ export function HearLesson({
       }
       return;
     }
+    // The lesson and the script stand on one page.
+    document.querySelectorAll("audio").forEach((other) => other !== audio && other.pause());
     setError(null);
     const starts = state === "off" || audio.ended;
     if (starts) {
@@ -111,7 +118,7 @@ export function HearLesson({
   useLayoutEffect(() => leave, [leave]);
 
   const labels: Record<State, string> = {
-    off: en.hearLesson,
+    off: script ? en.hearScript : en.hearLesson,
     loading: en.actionRunning,
     playing: en.hearPause,
     paused: en.hearOn,
@@ -134,7 +141,7 @@ export function HearLesson({
         <button
           type="button"
           onClick={press}
-          disabled={state === "loading"}
+          disabled={disabled || state === "loading"}
           aria-busy={state === "loading" || undefined}
           className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-background px-5 py-2.5 text-base font-semibold text-foreground transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
         >

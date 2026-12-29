@@ -322,7 +322,7 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
           )}
           <div className="flex flex-col gap-3 border-t border-border pt-5">
             {day.video ? (
-              <ScriptReader video={day.video} title={en.videoTitle} />
+              <ScriptReader n={n} video={day.video} title={en.videoTitle} />
             ) : (
               <MakeContent n={n} kind="video" />
             )}
