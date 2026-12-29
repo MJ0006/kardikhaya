@@ -1,4 +1,5 @@
 import type { BrowserAudioInterface, ConversationAgent, InteractionConfig } from "@sarvam/voice-agents-sdk/browser";
+import { patience } from "./patience";
 import { errorMessages } from "./post";
 
 // The coach speaks first. Without a sound from it for so long after the start, something is wrong.
@@ -101,6 +102,12 @@ export function startTalk({ n, talker, language, facts, onState, onEnd }: TalkOp
     const kit = await import("@sarvam/voice-agents-sdk/browser");
     if (ended) return;
     audio = new kit.BrowserAudioInterface(16_000);
+    const listen = audio.start.bind(audio);
+    const ready = patience();
+    audio.start = (send) =>
+      listen(async (sound) => {
+        await Promise.all(ready(sound, Date.now() < speaksUntil).map((piece) => send(piece, piece.length / 2)));
+      });
     agent = new kit.ConversationAgent({
       // The key stays on our server, which gives the kit an address for this one talk.
       apiKey: "none",
