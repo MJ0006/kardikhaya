@@ -22,7 +22,7 @@ import { type Checkin, coachFacts, hasCoach, talkerOf } from "@/lib/coach";
 import { STAGES, dayStage, hasOldFacts, ideaList, isAccepted } from "@/lib/days";
 import { fileLinks } from "@/lib/file-links";
 import type { SentFile } from "@/lib/file-types";
-import { languages } from "@/lib/languages";
+import { htmlLang, languages } from "@/lib/languages";
 import { chaptersOf, descriptionOf } from "@/lib/long-video";
 import { hasPhoneCoach, phoneOf } from "@/lib/phone";
 import type { Page } from "@/lib/pick";
@@ -105,6 +105,8 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
   }
 
   const dayLabel = en.dayTitle.replace("{n}", String(n));
+  const languageCode = day.lesson?.language ?? profile?.language;
+  const lang = languageCode && htmlLang(languageCode);
   const stageNames = [
     en.stageChoose,
     en.stageLearn,
@@ -135,7 +137,7 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
     );
 
     return (
-      <div className="flex flex-col gap-4">
+      <div lang={lang} className="flex flex-col gap-4">
         {stageBox}
         <p className="text-sm font-semibold uppercase tracking-wider text-muted">
           {dayLabel}
@@ -147,7 +149,7 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
 
   if (!day.lesson) {
     return (
-      <div className="flex flex-col gap-4">
+      <div lang={lang} className="flex flex-col gap-4">
         {stageBox}
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">
           <div className="flex flex-col gap-1">
@@ -178,7 +180,6 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
     : [];
   const canTalk = !accepted && hasCoach();
   const learned = day.checkin?.learned ?? null;
-  const languageCode = lesson.language ?? profile?.language;
   const coachLanguage =
     languages.find((entry) => entry.code === languageCode)?.english ??
     "English";
@@ -192,7 +193,7 @@ async function DaySession({ params }: { params: Promise<{ n: string }> }) {
   const longTotal = chapterPlan(lesson).length + 1;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div lang={lang} className="flex flex-col gap-4">
       {stageBox}
       {!accepted && (oldFacts || lesson.language !== profile?.language) && (
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5">

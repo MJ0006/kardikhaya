@@ -1,5 +1,7 @@
 # KarDikhaya
 
+[![checks](https://github.com/MJ0006/kardikhaya/actions/workflows/checks.yml/badge.svg)](https://github.com/MJ0006/kardikhaya/actions/workflows/checks.yml)
+
 **Learn it. Do it. Show it.** (*Kar dikhaya* is Hindi for "did it and showed it".)
 
 A voice-first tutor for any skill, in your own language. It interviews you, maps your personal brand, brings you fresh ideas with one topic
@@ -7,7 +9,9 @@ to learn and one task to apply it, checks the work you did, and helps you share 
 
 **Try it:** https://kardikhaya.vercel.app
 
-> **Status, 29 December 2026:** day 5 of 5 at the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), track "Learn a New Skill".
+**Demo video:** https://youtu.be/CRTXbftj2cw
+
+> **Status, 29 December 2026:** submitted to the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), track "Learn a New Skill".
 >
 > - **Online:** the whole way from the first talk to the finished post, in 11 languages. You talk or type, and can add links and documents of your work. You get a profile with a brand map, new ideas every day, and a lesson in small steps from real web pages and videos, with one task. You can talk to a voice coach when you are stuck. You hand in your work as text, voice, a link, photos, a PDF or a Word file, and get feedback that the next day builds on. Finished work becomes posts, an image, a script for a short video and a YouTube video in chapters, with a voice-over in your own voice.
 > - **Without signing in:** [a finished example](https://kardikhaya.vercel.app/sample).
@@ -43,7 +47,21 @@ The next topic builds on the feedback from the last one.
 | Mayura | buttons and menus in 11 languages | tried with real calls, not in the app yet; the buttons are English |
 | Voice Agents | the coach: helps with today's task and asks what you learned | online in the browser; phone calls are built, not switched on yet |
 
-All calls are in [app/src/lib/sarvam.ts](app/src/lib/sarvam.ts).
+The calls are in [app/src/lib/sarvam.ts](app/src/lib/sarvam.ts), those of the coach in [coach.ts](app/src/lib/coach.ts) and [phone.ts](app/src/lib/phone.ts).
+
+## How the parts fit together
+
+```mermaid
+flowchart LR
+  B["Browser: text, voice, photos, files"] --> R["Next.js routes on Vercel"]
+  R --> C["Credits: every paid call is counted first"]
+  C --> S["Sarvam: text, speech, documents, photos"]
+  C --> T["treg: web pages and videos"]
+  R <--> D[("Supabase: people read only their own rows")]
+  B <--> V["Sarvam Voice Agents: the coach"]
+```
+
+The keys stay on the server. For a talk with the coach, the server checks the credits and gives the browser an address for that one talk.
 
 ## Languages
 
@@ -86,5 +104,26 @@ A [treg](https://treg.to) token is optional: without it, lessons have no links.
 5. In Supabase, open Authentication. Turn on Google with the client's ID and secret, and add `http://localhost:3000/auth/callback` to the redirect URLs.
 6. In `app/`, run `npm run dev` and open http://localhost:3000.
 
-**Checks,** in `app/`: `npm test` needs no keys. `npx tsx --env-file=../.env scripts/check-apis.ts` calls every service once and uses a little credit.
-`npx tsx --env-file=../.env scripts/check-access.ts` proves that people can read only their own data.
+## Checks
+
+Run them in `app/`. The first five need no keys, and GitHub runs the first three after every push.
+
+| Command | What it shows | 29 December 2026 |
+|---|---|---|
+| `npm test` | the logic: interview, credits, feedback, files, voice | 171 tests pass |
+| `npm run lint` | code style | clean |
+| `npm run typecheck` | types | clean |
+| `node scripts/smoke.mjs` | the live site answers | 5 of 5 pages |
+| `npx lighthouse https://kardikhaya.vercel.app --only-categories=accessibility` | a screen reader and a keyboard can use the public pages | 100 of 100 on the start page, the example and "Your data" |
+| `npx tsx --env-file=../.env scripts/check-access.ts` | people can read only their own data, and only the server can write. It makes two test users and deletes them | 52 of 52 |
+| `npx tsx --env-file=../.env scripts/check-apis.ts` | every service answers. It uses a little credit | run it with your own keys |
+
+## Notes for the Sarvam team
+
+What came up while building, and what the app does about it.
+
+1. **Types in `sarvamai` 1.1.25.** The voices `sreejith_ml_customer` (Malayalam) and `ipsita_or_customer` (Odia) work, but `TextToSpeechSpeaker` does not list them. The app casts the type.
+2. **60 calls a minute for the whole key.** Two visitors at the same time used them up for more than 20 seconds. The app waits 5 seconds and asks again, up to 10 times.
+3. **`sarvam-105b` and blank space.** With a JSON schema it sometimes starts a new line and then writes blank space without end. The app asks for JSON on one line and sets `stop: ["\n"]`.
+4. **`sarvam-105b` and lost calls.** Most answers take 1 to 10 seconds, but about one call in some hundreds never comes back. The app stops after 25 seconds and asks again.
+5. **Document AI is fast, the waiting is not.** 25 pages took 4 seconds. The app has to ask whether a document is ready, and does so every 5 seconds.

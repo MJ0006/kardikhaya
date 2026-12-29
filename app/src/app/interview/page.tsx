@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Interview } from "@/components/Interview";
 import { openQuestion, type Answer } from "@/lib/interview";
-import type { LanguageCode } from "@/lib/languages";
+import { htmlLang, type LanguageCode } from "@/lib/languages";
 import { materialNames } from "@/lib/materials";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import en from "@/messages/en.json";
@@ -46,12 +46,14 @@ async function InterviewSession() {
     initialQuestion === "write" ? "write" : (initialQuestion?.n ?? "done");
 
   return (
-    <Interview
-      key={`${userId}:${language}:${initialKey}`}
-      userId={userId}
-      initialQuestion={initialQuestion}
-      materials={materialNames((answers ?? []) as Answer[])}
-    />
+    <div lang={htmlLang(language)}>
+      <Interview
+        key={`${userId}:${language}:${initialKey}`}
+        userId={userId}
+        initialQuestion={initialQuestion}
+        materials={materialNames((answers ?? []) as Answer[])}
+      />
+    </div>
   );
 }
 

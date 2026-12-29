@@ -17,6 +17,9 @@ export const languages = [
 
 export type LanguageCode = (typeof languages)[number]["code"];
 
+// For the lang attribute, so that a screen reader takes the right voice. Sarvam calls Odia "od", browsers call it "or".
+export const htmlLang = (code: string) => code.replace(/^od-/, "or-");
+
 // Who writes without capital letters gets questions and lessons without them.
 export const capitals = (text: string) =>
   text.replace(/(^|[.!?]\s+)([a-z])/g, (_, before, letter) => before + letter.toUpperCase());

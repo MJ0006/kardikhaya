@@ -5,7 +5,7 @@ import { Progress } from "@/components/Progress";
 import { SignInButton, SignOutButton } from "@/components/SignIn";
 import { StartForm } from "@/components/StartForm";
 import { basicsDone, type Answer } from "@/lib/interview";
-import type { LanguageCode } from "@/lib/languages";
+import { htmlLang, type LanguageCode } from "@/lib/languages";
 import type { BrandMap } from "@/lib/prompts/profile";
 import { ROUNDS, roundNames, roundNumber, roundReached } from "@/lib/rounds";
 import { creditsLeft } from "@/lib/spend";
@@ -94,7 +94,10 @@ async function Account({
   return (
     <div className="flex min-h-28 flex-col gap-4 rounded-2xl border border-border bg-surface p-4">
       {map ? (
-        <div className="flex flex-col gap-4">
+        <div
+          lang={htmlLang(profile.language)}
+          className="flex flex-col gap-4"
+        >
           <div className="flex flex-col gap-1">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
               {en.mapNow}
@@ -252,8 +255,14 @@ export default function Home({ searchParams }: PageProps<"/">) {
         </p>
       </div>
 
-      <footer className="border-t border-border pt-6">
+      <footer className="flex flex-col gap-2 border-t border-border pt-6">
         <p className="text-sm leading-relaxed text-muted">{en.homeStatus}</p>
+        <Link
+          href="/privacy"
+          className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-muted underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {en.privacyTitle}
+        </Link>
       </footer>
     </main>
   );

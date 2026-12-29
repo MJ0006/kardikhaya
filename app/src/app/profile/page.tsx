@@ -11,7 +11,7 @@ import { StartDay } from "@/components/StartDay";
 import { ideaList, isAccepted, type Applied } from "@/lib/days";
 import { graphOf } from "@/lib/graph";
 import { basicsDone, next, type Answer } from "@/lib/interview";
-import { capitals, type LanguageCode } from "@/lib/languages";
+import { capitals, htmlLang, type LanguageCode } from "@/lib/languages";
 import { sourcesOf } from "@/lib/materials";
 import { hasPhoneCoach, phoneOf } from "@/lib/phone";
 import type { Topic } from "@/lib/prompts/ideas";
@@ -169,7 +169,7 @@ async function ProfileSession() {
   const moreIdeas = !hasNew && keptIdeas.length > 6 ? 6 : undefined;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div lang={htmlLang(language)} className="flex flex-col gap-4">
       {map !== null && acceptedDays.length > 0 && (
         <section className="rounded-2xl border border-border bg-surface p-5">
           <Progress

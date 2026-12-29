@@ -10,7 +10,7 @@ app/
 │  ├─ people/           invented test people
 │  └─ mine/             the owner's own test answers, recordings and files; never in Git
 └─ src/
-   ├─ app/              pages: start, interview, profile, day, sample
+   ├─ app/              pages: start, interview, profile, day, sample, privacy
    │  ├─ auth/          finishes the Google login
    │  └─ api/           server routes; the only place that uses keys
    │     ├─ day/        ideas, topic, submission, feedback, content
