@@ -6,6 +6,8 @@ const SILENT_MS = 20_000;
 // Sarvam ends a talk after three minutes. This is only for a talk that forgets to end.
 const MOST_MS = 200_000;
 const SPEAKER_MS = 500;
+// The coach makes pauses of up to half a second inside a sentence.
+const PAUSE_MS = 700;
 
 export type TalkState = "connecting" | "listening" | "speaking";
 
@@ -21,6 +23,11 @@ export type TalkOptions = {
   onEnd: (end: { talk?: string; error?: string }) => void;
 };
 
+// While the coach waits, Sarvam goes on sending silent sound. In real talks a voice was far above this number, and the silence far below.
+function isLoud(sound: Uint8Array<ArrayBuffer>): boolean {
+  return new Int16Array(sound.buffer, 0, sound.length >> 1).some((height) => Math.abs(height) > 500);
+}
+
 // Starts a talk with the coach. Call it inside the tap, because phones allow sound and the microphone only then. Gives back the function that ends the talk.
 export function startTalk({ n, talker, language, facts, onState, onEnd }: TalkOptions): () => void {
   let agent: ConversationAgent | undefined;
@@ -29,16 +36,26 @@ export function startTalk({ n, talker, language, facts, onState, onEnd }: TalkOp
   let lock: WakeLockSentinel | undefined;
   let silent: ReturnType<typeof setTimeout> | undefined;
   let most: ReturnType<typeof setTimeout> | undefined;
+  let quiet: ReturnType<typeof setTimeout> | undefined;
   let ended = false;
   let heard = false;
-  // Until when the phone plays what has come so far.
+  let shown: TalkState | undefined;
+  // Until when the phone plays what has come so far, and until when the coach speaks in it.
   let playsUntil = 0;
+  let speaksUntil = 0;
+
+  const show = (state: TalkState) => {
+    if (ended || state === shown) return;
+    shown = state;
+    onState(state);
+  };
 
   const end = (error?: string) => {
     if (ended) return;
     ended = true;
     clearTimeout(silent);
     clearTimeout(most);
+    clearTimeout(quiet);
     document.removeEventListener("visibilitychange", stayAwake);
     const talk = agent?.getInteractionId();
     void agent?.stop().catch(() => {});
@@ -63,14 +80,14 @@ export function startTalk({ n, talker, language, facts, onState, onEnd }: TalkOp
   // The end comes before the goodbye has been played.
   const endAfterSound = () => {
     if (ended) return;
-    if (Date.now() < playsUntil + SPEAKER_MS) setTimeout(endAfterSound, 100);
+    if (Date.now() < speaksUntil + SPEAKER_MS) setTimeout(endAfterSound, 100);
     else end();
   };
 
   const start = async () => {
     // Or the microphone hears the lesson that is read aloud.
     document.querySelectorAll("audio").forEach((other) => other.pause());
-    onState("connecting");
+    show("connecting");
     try {
       // Asked before anything is paid. It stays on until the end, and with it an iPhone also plays sound that starts later.
       mic = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -104,17 +121,22 @@ export function startTalk({ n, talker, language, facts, onState, onEnd }: TalkOp
       audioInterface: audio,
       audioCallback: async ({ audio_base64 }) => {
         if (!audio_base64) return;
+        const sound = Uint8Array.from(atob(audio_base64), (letter) => letter.charCodeAt(0));
+        // 16,000 samples a second with 2 bytes each.
+        playsUntil = Math.max(playsUntil, Date.now()) + sound.length / 32;
+        // The kit takes the silent sound for speaking, so it never said "listening".
+        if (!isLoud(sound)) return;
         heard = true;
-        // 16,000 samples a second with 2 bytes each, and 4 letters for 3 bytes.
-        const ms = (audio_base64.length * 3) / 4 / 32;
-        playsUntil = Math.max(playsUntil, Date.now()) + ms;
+        speaksUntil = playsUntil;
+        show("speaking");
+        clearTimeout(quiet);
+        quiet = setTimeout(() => show("listening"), speaksUntil - Date.now() + PAUSE_MS);
       },
       eventCallback: async ({ type }) => {
-        if (type === "server.event.user_interrupt") playsUntil = 0;
-      },
-      stateCallback: (state) => {
-        // The kit says "listening" before the coach has said hello.
-        if (!ended && (state === "speaking" || (state === "listening" && heard))) onState(state);
+        if (type !== "server.event.user_interrupt") return;
+        playsUntil = speaksUntil = 0;
+        clearTimeout(quiet);
+        show("listening");
       },
       endCallback: async () => endAfterSound(),
     });
