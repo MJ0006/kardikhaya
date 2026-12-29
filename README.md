@@ -111,7 +111,7 @@ Run them in `app/`. The first five need no keys, and GitHub runs the first three
 
 | Command | What it shows | 29 December 2026 |
 |---|---|---|
-| `npm test` | the logic: interview, credits, feedback, files, voice | 171 tests pass |
+| `npm test` | the logic: interview, credits, feedback, files, voice. And every server route refuses strangers | 216 tests pass |
 | `npm run lint` | code style | clean |
 | `npm run typecheck` | types | clean |
 | `node scripts/smoke.mjs` | the live site answers | 5 of 5 pages |
