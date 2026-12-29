@@ -1,6 +1,7 @@
 # KarDikhaya
 
 [![checks](https://github.com/MJ0006/kardikhaya/actions/workflows/checks.yml/badge.svg)](https://github.com/MJ0006/kardikhaya/actions/workflows/checks.yml)
+[![licence](https://img.shields.io/badge/licence-PolyForm%20Noncommercial-f5b301)](LICENSE.md)
 
 **Learn it. Do it. Show it.** (*Kar dikhaya* is Hindi for "did it and showed it".)
 
@@ -127,3 +128,13 @@ What came up while building, and what the app does about it.
 3. **`sarvam-105b` and blank space.** With a JSON schema it sometimes starts a new line and then writes blank space without end. The app asks for JSON on one line and sets `stop: ["\n"]`.
 4. **`sarvam-105b` and lost calls.** Most answers take 1 to 10 seconds, but about one call in some hundreds never comes back. The app stops after 25 seconds and asks again.
 5. **Document AI is fast, the waiting is not.** 25 pages took 4 seconds. The app has to ask whether a document is ready, and does so every 5 seconds.
+
+## Licence
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). In short:
+
+- You may use, change and share the code for everything that is not business.
+- You may not sell it or use it for business.
+- **White label:** do you want to sell KarDikhaya under your own name? Write to mohanjayanth8903@gmail.com first. With my permission you may do it for a donation. You choose the amount, from 1 US dollar.
+
+What counts is the text in [LICENSE.md](LICENSE.md). The folder `.claude/skills/icm-architect` is the work of somebody else and has its own licence.
