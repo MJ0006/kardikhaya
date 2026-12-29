@@ -3,6 +3,7 @@ import { isPhoto, type SentFile } from "./file-types";
 import { inEnglish } from "./in-english";
 import { hasOtherLetters } from "./languages";
 import { condense } from "./notes";
+import { strays } from "./pick";
 import {
   feedbackMessages,
   feedbackSchema,
@@ -222,6 +223,26 @@ export async function judgeWork(
     stuck: stuck?.type === "noul" && stuck.noul >= 0.5,
     bare,
   };
+}
+
+// People do what the day is called. When its task is about something else, the title counts as their own task.
+// Only then: with every lesson, "I joined 3 airdrops today" passed for "how to check an airdrop before I join".
+export async function judgeFairly(
+  userId: string | null,
+  topic: Topic,
+  lesson: Lesson,
+  ownTask: string | null,
+  evidence: string,
+  asked: string | null = null,
+): Promise<{ judged: Judged; ownTask: string | null }> {
+  const judged = await judgeWork(userId, topic, lesson, ownTask, evidence, asked);
+  if (ownTask !== null || judged.applied !== "no" || judged.bare || !(await strays(userId, topic, lesson))) {
+    return { judged, ownTask };
+  }
+  const byTitle = await judgeWork(userId, topic, lesson, topic.title, evidence, asked);
+  return byTitle.applied === "yes" || byTitle.applied === "partly"
+    ? { judged: byTitle, ownTask: topic.title }
+    : { judged, ownTask };
 }
 
 const MOST_FACTS = 4;

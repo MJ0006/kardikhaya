@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { judgeWork, readWork, toldBefore, writeFeedback } from "@/lib/check-work";
+import { judgeFairly, readWork, toldBefore, writeFeedback } from "@/lib/check-work";
 import { isAccepted } from "@/lib/days";
 import { isPhoto, MAX_DOCUMENTS, MAX_PHOTOS, type SentFile } from "@/lib/file-types";
 import { clean, HttpError, handle } from "@/lib/http";
@@ -151,10 +151,13 @@ export async function POST(
     if (evidenceError) throw evidenceError;
 
     let feedback: Feedback = { sent, applied: "no" };
+    let ownTask = work.own_task;
     if (evidence !== null) {
       const before = day.feedback as Feedback | null;
       const asked = (before?.applied === "no" && before.fix) || null;
-      const judged = await judgeWork(userId, topic, lesson, work.own_task, evidence, asked);
+      const fair = await judgeFairly(userId, topic, lesson, work.own_task, evidence, asked);
+      const { judged } = fair;
+      ({ ownTask } = fair);
       const accepted = judged.applied === "yes" || judged.applied === "partly";
       const facts = (profile.facts ?? []) as NonNullable<Profile["facts"]>;
       const told = accepted
@@ -172,7 +175,7 @@ export async function POST(
           lang.name,
           topic,
           lesson,
-          work.own_task,
+          ownTask,
           evidence,
           judged,
           asked,
@@ -186,7 +189,8 @@ export async function POST(
     // Only for the work it was written for.
     const { error: feedbackError } = await admin
       .from("days")
-      .update({ feedback })
+      // The posts and the marks on the plan read the task too.
+      .update({ feedback, own_task: ownTask })
       .eq("user_id", userId)
       .eq("day_number", n)
       .eq("feedback->>sent", sent);

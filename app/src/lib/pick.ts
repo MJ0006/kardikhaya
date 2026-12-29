@@ -130,6 +130,22 @@ export async function isTooMuch(
   return score >= 1.2;
 }
 
+// "Post 1 update in the community" had the task "take a photo of your workflow", and whoever posted the update was sent back.
+export async function strays(
+  userId: string | null,
+  { title }: Topic,
+  { task, steps, done_when }: Pick<Lesson, "task" | "steps" | "done_when">,
+): Promise<boolean> {
+  const { score } = await decide(
+    userId,
+    { title, task, steps, finished_when: done_when },
+    "Somebody chose title and does task with its steps. Have they then done what title says?",
+    ["No, they have done something else.", "Partly, they have done a piece of it or made it ready.", "Yes."],
+  );
+  // In 49 lessons, tasks about something else scored 0.1 to 0.8, a smaller piece of the title 0.8 and more.
+  return score < 0.8;
+}
+
 function numbered(texts: string[]): Record<string, string> {
   return Object.fromEntries(texts.map((text, i) => [i + 1, text]));
 }
